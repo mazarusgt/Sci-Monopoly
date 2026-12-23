@@ -1,0 +1,3247 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Physics Monopoly M.2 (24 ช่อง + พลิกการ์ด 3D) — บทที่ 4–6</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&family=Inter:wght@500;600;700;800&display=swap');
+
+    :root {
+      --ch4: #0284c7;
+      --ch5: #059669;
+      --ch6: #ea580c;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Noto Sans Thai', 'Inter', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top left, #dbeafe 0%, #f1f5f9 45%, #ffedd5 100%);
+      color: #0f172a;
+      min-height: 100vh;
+      margin: 0;
+    }
+
+    .board-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      grid-template-rows: repeat(7, minmax(0, 1fr));
+      gap: 5px;
+      aspect-ratio: 1 / 1;
+      width: 100%;
+      max-width: 780px;
+      margin: 0 auto;
+    }
+
+    @media (max-width: 680px) {
+      .board-grid { gap: 3px; aspect-ratio: auto; min-height: 510px; }
+      .tile-name { font-size: 7.5px !important; line-height: 1.1 !important; }
+      .tile-price { font-size: 7px !important; }
+      .tile-icon { font-size: 11px !important; }
+      .tile-band { height: 7px !important; }
+      .token { width: 17px !important; height: 17px !important; font-size: 9px !important; }
+    }
+
+    .tile {
+      position: relative;
+      background: #ffffff;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+      transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+      cursor: pointer;
+      user-select: none;
+      min-height: 60px;
+    }
+
+    .tile:hover { transform: translateY(-2px); box-shadow: 0 7px 14px rgba(15, 23, 42, 0.12); z-index: 4; }
+    .tile.active-tile {
+      border-color: #f59e0b;
+      box-shadow: 0 0 0 2.5px rgba(245, 158, 11, 0.45), 0 8px 18px rgba(245, 158, 11, 0.24);
+      z-index: 6;
+    }
+    .tile.monopoly-tile {
+      box-shadow: 0 0 0 2px #f59e0b, 0 0 12px rgba(245, 158, 11, 0.35);
+    }
+
+    .tile-band { height: 9px; width: 100%; flex-shrink: 0; }
+    .tile-body {
+      padding: 2px 3px 3px;
+      display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+      flex: 1; text-align: center;
+    }
+    .tile-icon { font-size: 14px; line-height: 1.05; }
+    .tile-name { font-size: 9.5px; font-weight: 700; line-height: 1.12; color: #0f172a; word-break: break-word; }
+    .tile-price { font-size: 9px; font-weight: 700; color: #475569; }
+    .tile-corner.go-tile { background: linear-gradient(145deg, #ecfdf5, #a7f3d0); border-color: #10b981; }
+    .tile-corner.friction-tile { background: linear-gradient(145deg, #fef2f2, #fecaca); border-color: #ef4444; }
+    .tile-card-spot {
+      background: linear-gradient(145deg, #fef3c7, #fde68a);
+      border-color: #f59e0b;
+    }
+
+    .board-center {
+      grid-column: 2 / 7;
+      grid-row: 2 / 7;
+      background: linear-gradient(160deg, rgba(255,255,255,0.97), rgba(248,250,252,0.97));
+      border: 2px solid #cbd5e1;
+      border-radius: 20px;
+      padding: 16px;
+      display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+      box-shadow: inset 0 2px 14px rgba(15, 23, 42, 0.05);
+      overflow: hidden;
+    }
+
+    .tokens-row {
+      position: absolute; inset: 0; pointer-events: none;
+      display: flex; align-items: center; justify-content: center; gap: 3px; z-index: 7;
+    }
+    .token {
+      width: 22px; height: 22px; border-radius: 9999px; border: 2px solid #fff;
+      box-shadow: 0 3px 8px rgba(15, 23, 42, 0.35);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 10px; font-weight: 800; color: #fff;
+    }
+
+    .owner-dot {
+      position: absolute; top: 11px; right: 3px; width: 9px; height: 9px;
+      border-radius: 9999px; border: 1.5px solid #fff; box-shadow: 0 1px 2px rgba(0,0,0,0.28);
+    }
+    .monopoly-crown { position: absolute; top: 9px; left: 2px; font-size: 9px; }
+    .houses-row { display: flex; gap: 0px; align-items: center; justify-content: center; min-height: 10px; font-size: 8px; }
+
+    .dice-box {
+      width: 68px; height: 68px; background: #ffffff; border: 3px solid #0f172a; border-radius: 15px;
+      box-shadow: 0 6px 0 #0f172a, 0 10px 22px rgba(15,23,42,0.16);
+      display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr);
+      padding: 8px; gap: 3px;
+    }
+    .dice-box.rolling { animation: diceSpin 0.42s ease-in-out infinite; }
+    @keyframes diceSpin {
+      0% { transform: rotate(-11deg) scale(1.06); }
+      50% { transform: rotate(11deg) scale(0.95); }
+      100% { transform: rotate(-11deg) scale(1.06); }
+    }
+    .pip { width: 11px; height: 11px; background: #0f172a; border-radius: 9999px; place-self: center; opacity: 0; }
+    .pip.on { opacity: 1; }
+
+    /* ---- 3D CARD FLIP ---- */
+    .flip-scene {
+      perspective: 1100px;
+      width: 280px;
+      height: 360px;
+      margin: 0 auto;
+    }
+    .flip-card {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transform-style: preserve-3d;
+      transition: transform 0.65s cubic-bezier(.34,1.35,.64,1);
+      cursor: pointer;
+    }
+    .flip-card.is-flipped {
+      transform: rotateY(180deg);
+      cursor: default;
+    }
+    .flip-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      border-radius: 22px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 18px 38px rgba(15, 23, 42, 0.28);
+    }
+    .flip-back {
+      background:
+        repeating-linear-gradient(45deg, rgba(255,255,255,0.07) 0, rgba(255,255,255,0.07) 10px, transparent 10px, transparent 20px),
+        linear-gradient(155deg, #1e293b 0%, #0f172a 55%, #334155 100%);
+      border: 4px solid #f59e0b;
+      color: #fff;
+      padding: 20px;
+      text-align: center;
+    }
+    .flip-back:hover { border-color: #fde047; }
+    .flip-front {
+      background: #ffffff;
+      border: 4px solid #f59e0b;
+      transform: rotateY(180deg);
+      padding: 20px;
+      text-align: center;
+      justify-content: space-between;
+    }
+
+    .mini-deck {
+      width: 48px; height: 64px; border-radius: 9px;
+      background: linear-gradient(145deg, #1e293b, #0f172a);
+      border: 2px solid #f59e0b;
+      box-shadow: -3px 3px 0 #d97706, -6px 6px 0 rgba(15,23,42,0.2);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      color: #fde68a; font-size: 16px;
+    }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65); backdrop-filter: blur(5px);
+      display: flex; align-items: center; justify-content: center; padding: 14px; z-index: 50;
+    }
+    .modal-card {
+      background: #fff; border-radius: 22px; max-width: 540px; width: 100%;
+      max-height: 92vh; overflow-y: auto;
+      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.4);
+      animation: popIn 0.22s cubic-bezier(.34,1.56,.64,1);
+    }
+    @keyframes popIn {
+      from { transform: scale(0.92) translateY(10px); opacity: 0; }
+      to { transform: scale(1) translateY(0); opacity: 1; }
+    }
+
+    .toast {
+      position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 60;
+      background: #0f172a; color: #fff; padding: 10px 18px; border-radius: 9999px;
+      font-size: 13px; font-weight: 700; box-shadow: 0 10px 24px rgba(15,23,42,0.3);
+      pointer-events: none; animation: fadeToast 0.25s ease;
+    }
+    @keyframes fadeToast {
+      from { opacity: 0; transform: translate(-50%, -10px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #0284c7, #0369a1);
+      color: #fff; font-weight: 700; border-radius: 12px; padding: 10px 16px;
+      box-shadow: 0 4px 0 #075985; transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .btn-primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 5px 0 #075985; }
+    .btn-primary:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 2px 0 #075985; }
+    .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .lever-beam { transition: transform 0.45s cubic-bezier(.34,1.56,.64,1); transform-origin: center center; }
+  
+    .formula-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #0f172a;
+      color: #f8fafc;
+      font-family: 'Inter', 'Noto Sans Thai', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 10px;
+      letter-spacing: 0.01em;
+    }
+    .formula-unit {
+      font-size: 10px;
+      color: #94a3b8;
+      font-weight: 600;
+    }
+    .start-tab-btn {
+      transition: all 0.18s ease;
+    }
+    .summary-pill.active {
+      background: #0f172a;
+      color: #fff;
+      border-color: #0f172a;
+    }
+    .summary-grid-scroll {
+      max-height: 62vh;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+  
+    .formula-card {
+      width: 100%;
+      text-align: left;
+      background: #fff;
+      border-radius: 14px;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.12s ease;
+    }
+    .formula-card:hover {
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+    }
+    .formula-card.is-open {
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.1);
+    }
+    .formula-toggle-chevron {
+      transition: transform 0.2s ease;
+      display: inline-block;
+    }
+    .formula-card.is-open .formula-toggle-chevron {
+      transform: rotate(180deg);
+    }
+    .formula-detail {
+      display: none;
+    }
+    .formula-card.is-open .formula-detail {
+      display: block;
+      animation: fadeSlideDown 0.18s ease-out;
+    }
+    @keyframes fadeSlideDown {
+      from { opacity: 0; transform: translateY(-4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .summary-mini-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11px;
+    }
+    .summary-mini-table th,
+    .summary-mini-table td {
+      border: 1px solid #e2e8f0;
+      padding: 5px 7px;
+      text-align: left;
+      vertical-align: top;
+    }
+    .summary-mini-table th {
+      background: #f8fafc;
+      font-weight: 800;
+      color: #334155;
+    }
+
+  
+    .money-pop {
+      position: fixed;
+      left: 50%;
+      top: 18%;
+      transform: translateX(-50%);
+      z-index: 90;
+      font-weight: 900;
+      font-size: 20px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.22);
+      pointer-events: none;
+      animation: floatUpFade 1.25s ease-out forwards;
+    }
+    .money-pop.gain { background: #10b981; color: #fff; }
+    .money-pop.loss { background: #e11d48; color: #fff; }
+    @keyframes floatUpFade {
+      0% { opacity: 0; transform: translate(-50%, 10px) scale(0.85); }
+      20% { opacity: 1; transform: translate(-50%, -4px) scale(1.06); }
+      100% { opacity: 0; transform: translate(-50%, -52px) scale(0.95); }
+    }
+    .event-banner-anim {
+      animation: fadeSlideDown 0.25s ease-out;
+    }
+
+  </style>
+</head>
+<body class="p-2.5 sm:p-4">
+
+  <!-- SETUP SCREEN -->
+  <div id="setup-screen" class="max-w-4xl mx-auto my-4 bg-white rounded-3xl shadow-xl border border-slate-200 overflow-hidden">
+    <div class="bg-gradient-to-r from-sky-600 via-emerald-600 to-orange-500 p-6 sm:p-7 text-white">
+      <div class="inline-flex items-center gap-2 bg-white/20 backdrop-blur px-3 py-1 rounded-full text-xs font-bold mb-2.5">
+        <span>วิทยาศาสตร์ ม.2 • เฉพาะบท 4–6</span>
+        <span>•</span>
+        <span>24 ช่อง • 18 ที่ดิน • สรุปสูตรครบ • การ์ดพลิก 3D</span>
+      </div>
+      <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight">Physics Monopoly</h1>
+      <p class="mt-1.5 text-white/95 text-sm">
+        กระดานใหญ่ <b>18 ที่ดิน</b> พร้อม <b>4 จุดสุ่มการ์ดทดลองแบบคลิกพลิก 3D</b>, มินิเกมจริงครบ 3 บท, ร้านไอเทม และเทคโอเวอร์ยึดที่ดิน!
+      </p>
+    </div>
+
+    <!-- START SCREEN TABS -->
+    <div class="flex border-b border-slate-200 bg-slate-50 px-4 sm:px-6 pt-3 gap-2">
+      <button id="tab-summary-btn" type="button" class="start-tab-btn px-4 py-2.5 rounded-t-2xl text-xs sm:text-sm font-extrabold border border-b-0 border-slate-200 bg-white text-slate-900 shadow-sm">
+        📚 สรุปเนื้อหา & สูตร (บท 4–6)
+      </button>
+      <button id="tab-setup-btn" type="button" class="start-tab-btn px-4 py-2.5 rounded-t-2xl text-xs sm:text-sm font-bold border border-b-0 border-transparent bg-transparent text-slate-500 hover:text-slate-800">
+        🎲 ตั้งค่า & เริ่มเกม
+      </button>
+    </div>
+
+    <!-- PANEL 1: STUDY SUMMARY (DEFAULT) -->
+    <div id="summary-tab-panel" class="p-4 sm:p-6 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-base sm:text-lg font-extrabold text-slate-900">ทบทวนก่อนลงสนาม (เฉพาะบทที่ 4–6)</h2>
+          <p class="text-xs text-slate-500">สรุปละเอียดครบทุกหัวข้อย่อย • <b>กดที่การ์ดสูตร</b> เพื่อเปิดดูว่าตัวแปรแต่ละตัวแทนอะไรพร้อมตัวอย่างคำนวณ</p>
+        </div>
+        <div class="flex flex-wrap gap-1.5" id="summary-filter-bar">
+          <button type="button" data-ch="all" class="summary-pill active px-3 py-1.5 rounded-full border border-slate-200 text-xs font-bold bg-white text-slate-700">ทั้งหมด (3 บท)</button>
+          <button type="button" data-ch="4" class="summary-pill px-3 py-1.5 rounded-full border border-sky-200 text-xs font-bold bg-sky-50 text-sky-700">บท 4: Forces</button>
+          <button type="button" data-ch="5" class="summary-pill px-3 py-1.5 rounded-full border border-emerald-200 text-xs font-bold bg-emerald-50 text-emerald-700">บท 5: Motion</button>
+          <button type="button" data-ch="6" class="summary-pill px-3 py-1.5 rounded-full border border-orange-200 text-xs font-bold bg-orange-50 text-orange-700">บท 6: Work & Energy</button>
+        </div>
+      </div>
+
+      <div id="summary-cards-container" class="summary-grid-scroll space-y-4"></div>
+
+      <div class="pt-2 border-t border-slate-100 flex flex-col sm:flex-row gap-2.5 items-center justify-between">
+        <div class="text-xs text-slate-500 font-medium">💡 ระหว่างเล่นสามารถกดปุ่ม <b>📖 โพยสูตร</b> ด้านบนเพื่อกลับมาเปิดดูได้ตลอด</div>
+        <button id="go-to-online-btn" type="button" class="w-full sm:w-auto px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-sm shadow-sm">🌐 สร้าง / เข้าห้องเล่นกับเพื่อน</button>
+        <button id="go-to-setup-btn" type="button" class="btn-primary w-full sm:w-auto px-7 py-3 text-sm sm:text-base">
+          เข้าใจแล้ว ไปตั้งค่า & เริ่มเกม →
+        </button>
+      </div>
+    </div>
+
+    <!-- PANEL 2: GAME SETUP -->
+    <div id="setup-tab-panel" class="hidden p-5 sm:p-7 space-y-5">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+        <div class="p-3 rounded-2xl bg-sky-50 border border-sky-200">
+          <div class="font-extrabold text-sky-700">บท 4: Forces (6 ที่ดิน)</div>
+          <div class="text-slate-600 mt-1">แรงลัพธ์ • ความดัน • แรงพยุง • แรงเสียดทาน • คานสมดุล • สนามพลัง</div>
+        </div>
+        <div class="p-3 rounded-2xl bg-emerald-50 border border-emerald-200">
+          <div class="font-extrabold text-emerald-700">บท 5: Motion (6 ที่ดิน)</div>
+          <div class="text-slate-600 mt-1">สเกลาร์ • เวกเตอร์ • ระยะทาง • การกระจัด • อัตราเร็ว • ความเร็ว</div>
+        </div>
+        <div class="p-3 rounded-2xl bg-orange-50 border border-orange-200">
+          <div class="font-extrabold text-orange-700">บท 6: Work & Energy (6 ที่ดิน)</div>
+          <div class="text-slate-600 mt-1">งาน • กำลัง • รอก • พื้นเอียง • คาน 3 อันดับ • ลูกตุ้มพลังงาน</div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-sm font-bold text-slate-700 mb-2">โหมดการเล่น</label>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button data-mode="bot" class="mode-btn p-2 rounded-xl border-2 border-sky-600 bg-sky-50 text-sky-800 font-bold text-xs">🤖 vs บอท</button>
+            <button data-mode="pvp" class="mode-btn p-2 rounded-xl border-2 border-slate-200 bg-white text-slate-700 font-bold text-xs">👥 จอเดียว</button>
+            <button data-mode="online" class="mode-btn p-2 rounded-xl border-2 border-slate-200 bg-white text-slate-700 font-bold text-xs">🌐 ออนไลน์</button>
+          </div>
+        </div>
+        <div>
+          <label class="block text-sm font-bold text-slate-700 mb-2">ความยาวเกม</label>
+          <div class="grid grid-cols-3 gap-2">
+            <button data-rounds="10" class="round-btn p-2.5 rounded-xl border-2 border-slate-200 bg-white text-slate-700 font-bold text-sm">10 รอบ</button>
+            <button data-rounds="15" class="round-btn p-2.5 rounded-xl border-2 border-sky-600 bg-sky-50 text-sky-800 font-bold text-sm">15 รอบ</button>
+            <button data-rounds="99" class="round-btn p-2.5 rounded-xl border-2 border-slate-200 bg-white text-slate-700 font-bold text-sm">จนล้ม</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div class="p-3.5 rounded-2xl bg-sky-50/70 border border-sky-200 space-y-2">
+          <div class="text-xs font-extrabold text-sky-800">ผู้เล่น 1 (สีน้ำเงิน)</div>
+          <input id="p1-name" type="text" value="ผู้เล่น 1" maxlength="14" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold" />
+          <select id="p1-role" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white">
+            <option value="force">🛡️ สายแรง (เริ่ม +$150, ซื้อบท 4 ลด 15%)</option>
+            <option value="motion">🚄 สายความเร็ว (ผ่าน GO รับ $380)</option>
+            <option value="energy">⚡ สายพลังงาน (อัปเกรดบ้านลด 20%)</option>
+          </select>
+        </div>
+        <div class="p-3.5 rounded-2xl bg-rose-50/70 border border-rose-200 space-y-2">
+          <div class="text-xs font-extrabold text-rose-800">ผู้เล่น 2 (สีชมพู)</div>
+          <input id="p2-name" type="text" value="บอทฟิสิกส์" maxlength="14" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold" />
+          <select id="p2-role" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white">
+            <option value="energy">⚡ สายพลังงาน (อัปเกรดบ้านลด 20%)</option>
+            <option value="force">🛡️ สายแรง (เริ่ม +$150, ซื้อบท 4 ลด 15%)</option>
+            <option value="motion">🚄 สายความเร็ว (ผ่าน GO รับ $380)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- ONLINE ROOM LOBBY -->
+      <div id="online-lobby-panel" class="rounded-2xl border-2 border-indigo-300 bg-indigo-50/80 p-4 space-y-3 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="text-sm font-extrabold text-indigo-900">🌐 ห้องเล่นออนไลน์กับเพื่อน (P2P Room)</div>
+            <div class="text-[11px] text-indigo-700">สร้างห้องรับเลข 6 หลัก หรือใส่เลขห้องเพื่อนเพื่อเข้าเล่น • คนสร้างห้องสามารถกด <b>เตะออก</b> ได้ทุกเมื่อ</div>
+          </div>
+          <span id="online-status-badge" class="px-2.5 py-1 rounded-full bg-white border border-indigo-200 text-[11px] font-bold text-indigo-700">ยังไม่ได้เชื่อมต่อ</span>
+        </div>
+
+        <div id="online-actions-row" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <button id="create-room-btn" type="button" class="py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-sm shadow-sm">
+            🏠 สร้างห้องใหม่ (รับเลขห้อง)
+          </button>
+          <div class="flex gap-1.5">
+            <input id="join-room-input" type="text" maxlength="6" placeholder="ใส่เลขห้อง 6 หลัก" class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-indigo-300 bg-white text-sm font-extrabold tracking-widest text-center uppercase" />
+            <button id="join-room-btn" type="button" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm whitespace-nowrap">เข้าห้อง</button>
+          </div>
+        </div>
+
+        <div id="room-code-box" class="hidden bg-white rounded-xl border border-indigo-200 p-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="text-[10px] font-bold text-slate-500">เลขห้องของคุณ (ส่งให้เพื่อนใส่เพื่อเข้าห้อง)</div>
+            <div id="room-code-display" class="text-2xl font-black tracking-[0.22em] text-indigo-700 font-mono">------</div>
+          </div>
+          <div class="flex gap-1.5">
+            <button id="copy-room-btn" type="button" class="px-3 py-1.5 rounded-lg bg-indigo-100 hover:bg-indigo-200 text-indigo-900 text-xs font-bold">📋 คัดลอก</button>
+            <button id="leave-room-btn" type="button" class="px-3 py-1.5 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-800 text-xs font-bold">ออกจากห้อง</button>
+          </div>
+        </div>
+
+        <div id="lobby-players-wrap" class="hidden space-y-1.5">
+          <div class="text-xs font-extrabold text-indigo-900">รายชื่อในห้อง</div>
+          <div id="lobby-players-list" class="space-y-1.5"></div>
+        </div>
+      </div>
+
+      <button id="start-game-btn" class="btn-primary w-full py-3.5 text-base sm:text-lg">
+        เริ่มเกมกระดานใหญ่ 24 ช่อง 🎲
+      </button>
+    </div>
+  </div>
+
+  <!-- GAME SCREEN -->
+  <div id="game-screen" class="hidden max-w-7xl mx-auto">
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5 bg-white/95 backdrop-blur border border-slate-200 rounded-2xl px-4 py-2 shadow-sm">
+      <div class="flex items-center gap-2">
+        <span class="text-xl">🎲</span>
+        <div>
+          <div class="font-extrabold text-sm sm:text-base leading-tight">Physics Monopoly <span class="text-sky-600">24 ช่อง</span></div>
+          <div class="text-[10.5px] text-slate-500 font-semibold">18 ที่ดิน (บท 4–6) • 4 จุดสุ่มการ์ดพลิก 3D</div>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <span id="round-badge" class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-bold">รอบ 1 / 15</span>
+        <button id="cheatsheet-btn" class="px-3 py-1.5 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-900 text-xs font-bold">📖 โพยสูตร</button>
+        <button id="shop-btn" class="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold">🛒 ร้านไอเทม</button>
+        <button id="sound-btn" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700">🔊</button>
+        <button id="restart-btn" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-rose-100 hover:text-rose-700 text-xs font-bold text-slate-700">↺</button>
+      </div>
+    </div>
+
+    <div id="global-event-banner" class="hidden mb-2.5 px-4 py-2 rounded-2xl border-2 text-xs sm:text-sm font-extrabold flex items-center justify-between gap-2 shadow-sm event-banner-anim"></div>
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
+      <div class="lg:col-span-8">
+        <div id="board" class="board-grid"></div>
+      </div>
+
+      <div class="lg:col-span-4 space-y-3">
+        <div id="players-panel" class="space-y-2"></div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-extrabold text-slate-600">โบนัสครองโซนสี (3 ช่อง ×1.5 | ครบ 6 ช่อง ×2)</span>
+          </div>
+          <div id="zone-progress" class="space-y-1.5 text-[11px]"></div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm">
+          <div class="text-xs font-extrabold text-slate-600 mb-2">บันทึกเหตุการณ์</div>
+          <div id="event-log" class="space-y-1.5 max-h-52 overflow-y-auto text-xs text-slate-700 pr-1"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-root" class="hidden modal-backdrop"></div>
+  <div id="toast-root"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------------- SOUND ----------------
+  let audioCtx = null;
+  let soundOn = true;
+  function ensureAudio() {
+    if (!soundOn) return null;
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    return audioCtx;
+  }
+  function tone(freq, dur = 0.12, type = 'triangle', vol = 0.11, delay = 0) {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const t = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    osc.connect(g); g.connect(ctx.destination);
+    osc.start(t); osc.stop(t + dur);
+  }
+  const SFX = {
+    dice() { for (let i = 0; i < 4; i++) tone(280 + i * 55, 0.05, 'square', 0.045, i * 0.05); },
+    step() { tone(480, 0.045, 'sine', 0.07); },
+    flip() { tone(360, 0.08, 'sine', 0.11, 0); tone(620, 0.14, 'triangle', 0.12, 0.06); },
+    win() { tone(523, 0.1, 'triangle', 0.12, 0); tone(659, 0.1, 'triangle', 0.12, 0.09); tone(784, 0.2, 'triangle', 0.14, 0.18); },
+    wrong() { tone(220, 0.16, 'sawtooth', 0.08, 0); tone(160, 0.22, 'sawtooth', 0.08, 0.11); },
+    cash() { tone(880, 0.08, 'sine', 0.1, 0); tone(1174, 0.16, 'sine', 0.1, 0.07); },
+    card() { tone(420, 0.09, 'triangle', 0.1, 0); tone(580, 0.13, 'triangle', 0.1, 0.08); },
+    fanfare() { [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.22, 'triangle', 0.13, i * 0.11)); }
+  };
+
+  function boomConfetti() {
+    if (typeof window.confetti === 'function') {
+      window.confetti({ particleCount: 75, spread: 70, origin: { y: 0.65 } });
+    }
+  }
+
+  // ---------------- DATA ----------------
+  const ROLES = {
+    force: { name: 'สายแรง', icon: '🛡️', desc: 'เริ่ม +$150, ซื้อบท 4 ลด 15%' },
+    motion: { name: 'สายความเร็ว', icon: '🚄', desc: 'ผ่าน GO รับ $380' },
+    energy: { name: 'สายพลังงาน', icon: '⚡', desc: 'อัปเกรดบ้านลด 20%' }
+  };
+
+  const SHOP_ITEMS = [
+    { id: 'boost', name: 'บูสต์พลังงาน (+2 แต้มเต๋า)', icon: '🚀', price: 100, desc: 'เปิดใช้ก่อนทอยเต๋าเพื่อพุ่งเพิ่มอีก 2 ช่อง' },
+    { id: 'shield', name: 'บัตรลดค่าเช่า 50%', icon: '🎫', price: 110, desc: 'เก็บไว้กดใช้ลดค่าเช่าครึ่งหนึ่งแบบไม่ต้องเสี่ยง' },
+    { id: 'oil', name: 'น้ำมันลดแรงเสียดทาน', icon: '🛢️', price: 90, desc: 'หลุดออกจากช่องติดแรงเสียดทานฟรีทันที' },
+    { id: 'magnet', name: 'แม่เหล็กดูดทรัพย์', icon: '🧲', price: 120, desc: 'ใช้แล้วดูดเงินจากคู่แข่ง $90 ทันที!' }
+  ];
+
+  // 24 Tiles (7x7 perimeter): 18 Properties (6 Ch.4 + 6 Ch.5 + 6 Ch.6) + 4 Card spots + GO + Friction Trap
+  const TILES = [
+    // Top row [1,1..7]
+    { id: 0, type: 'go', name: 'จุดเริ่มต้น (GO)', short: 'GO', icon: '🏁', chapter: 0, pos: [1, 1], desc: 'รับโบนัส +$300 (สายความเร็ว +$380)' },
+    { id: 1, type: 'prop', name: 'Net Force Alley', short: 'Net Force', icon: '➡️', chapter: 4, price: 160, rent: 55, upgrade: 90, pos: [1, 2] },
+    { id: 2, type: 'prop', name: 'Liquid Pressure Bay', short: 'Pressure', icon: '💧', chapter: 4, price: 180, rent: 65, upgrade: 100, pos: [1, 3] },
+    { id: 3, type: 'chance', name: 'สุ่มการ์ดทดลอง', short: 'สุ่มการ์ด', icon: '🃏', chapter: 0, pos: [1, 4], desc: 'คลิกพลิกการ์ด 3D เพื่อรับเหตุการณ์ฟิสิกส์!' },
+    { id: 4, type: 'prop', name: 'Submarine Port', short: 'Buoyancy', icon: '🚢', chapter: 4, price: 200, rent: 75, upgrade: 110, pos: [1, 5] },
+    { id: 5, type: 'prop', name: 'Friction Road', short: 'Friction', icon: '🛞', chapter: 4, price: 210, rent: 80, upgrade: 110, pos: [1, 6] },
+    { id: 6, type: 'chance', name: 'สุ่มการ์ดทดลอง', short: 'สุ่มการ์ด', icon: '🃏', chapter: 0, pos: [1, 7], desc: 'คลิกพลิกการ์ด 3D เพื่อรับเหตุการณ์ฟิสิกส์!' },
+
+    // Right col [2..6, 7]
+    { id: 7, type: 'prop', name: 'Fulcrum Bridge', short: 'Moment', icon: '⚖️', chapter: 4, price: 240, rent: 95, upgrade: 130, pos: [2, 7] },
+    { id: 8, type: 'prop', name: 'Magnet & Field Lab', short: 'Fields', icon: '🧲', chapter: 4, price: 250, rent: 100, upgrade: 130, pos: [3, 7] },
+    { id: 9, type: 'prop', name: 'Scalar Street', short: 'Scalar', icon: '📏', chapter: 5, price: 200, rent: 75, upgrade: 110, pos: [4, 7] },
+    { id: 10, type: 'prop', name: 'Vector Avenue', short: 'Vector', icon: '🧭', chapter: 5, price: 220, rent: 85, upgrade: 120, pos: [5, 7] },
+    { id: 11, type: 'prop', name: 'Distance Trail', short: 'Distance', icon: '🥾', chapter: 5, price: 230, rent: 90, upgrade: 120, pos: [6, 7] },
+
+    // Bottom row [7, 7..1]
+    { id: 12, type: 'friction', name: 'ติดแรงเสียดทาน!', short: 'แรงเสียดทาน', icon: '🛑', chapter: 0, pos: [7, 7], desc: 'หยุดเดิน 1 ตา หรือตอบโจทย์/ใช้น้ำมันหลุดออก!' },
+    { id: 13, type: 'prop', name: 'Displacement Park', short: 'Displace.', icon: '🗺️', chapter: 5, price: 250, rent: 95, upgrade: 130, pos: [7, 6] },
+    { id: 14, type: 'prop', name: 'Speed Highway', short: 'Speed', icon: '🏎️', chapter: 5, price: 260, rent: 100, upgrade: 140, pos: [7, 5] },
+    { id: 15, type: 'chance', name: 'สุ่มการ์ดทดลอง', short: 'สุ่มการ์ด', icon: '🃏', chapter: 0, pos: [7, 4], desc: 'คลิกพลิกการ์ด 3D เพื่อรับเหตุการณ์ฟิสิกส์!' },
+    { id: 16, type: 'prop', name: 'Velocity Station', short: 'Velocity', icon: '🚄', chapter: 5, price: 280, rent: 110, upgrade: 150, pos: [7, 3] },
+    { id: 17, type: 'prop', name: 'Work Factory', short: 'Work (J)', icon: '🔨', chapter: 6, price: 260, rent: 100, upgrade: 140, pos: [7, 2] },
+    { id: 18, type: 'chance', name: 'สุ่มการ์ดทดลอง', short: 'สุ่มการ์ด', icon: '🃏', chapter: 0, pos: [7, 1], desc: 'คลิกพลิกการ์ด 3D เพื่อรับเหตุการณ์ฟิสิกส์!' },
+
+    // Left col [6..2, 1]
+    { id: 19, type: 'prop', name: 'Power Plant', short: 'Power (W)', icon: '⚡', chapter: 6, price: 280, rent: 110, upgrade: 150, pos: [6, 1] },
+    { id: 20, type: 'prop', name: 'Pulley Dock', short: 'Pulley', icon: '🏗️', chapter: 6, price: 240, rent: 95, upgrade: 130, pos: [5, 1] },
+    { id: 21, type: 'prop', name: 'Inclined Plane Rd', short: 'Slope', icon: '⛰️', chapter: 6, price: 250, rent: 95, upgrade: 130, pos: [4, 1] },
+    { id: 22, type: 'prop', name: 'Lever Yard', short: 'Lever', icon: '🔧', chapter: 6, price: 290, rent: 115, upgrade: 150, pos: [3, 1] },
+    { id: 23, type: 'prop', name: 'Pendulum Plaza', short: 'Pendulum', icon: '🕰️', chapter: 6, price: 320, rent: 130, upgrade: 170, pos: [2, 1] }
+  ];
+
+  const CH_META = {
+    4: { label: 'บท 4: Forces', color: '#0284c7', bg: 'bg-sky-100', text: 'text-sky-800', border: 'border-sky-300' },
+    5: { label: 'บท 5: Motion', color: '#059669', bg: 'bg-emerald-100', text: 'text-emerald-800', border: 'border-emerald-300' },
+    6: { label: 'บท 6: Work & Energy', color: '#ea580c', bg: 'bg-orange-100', text: 'text-orange-800', border: 'border-orange-300' }
+  };
+
+  // 12 Rich Physics Flip Cards (Strictly Ch. 4–6)
+  const CHANCE_CARDS = [
+    { title: 'แรงลัพธ์เสริมพลัง!', chapter: 4, icon: '➡️', text: 'ลมหนุนหลังทำให้แรงลัพธ์พุ่งไปข้างหน้า เดินเพิ่ม +3 ช่อง และรับโบนัส +$90!', cash: 90, move: 3, kind: 'good' },
+    { title: 'คานไม่สมดุล!', chapter: 4, icon: '⚖️', text: 'โมเมนต์ตามเข็ม ≠ ทวนเข็ม สะพานเอียงต้องจ่ายค่าซ่อม -$120', cash: -120, move: 0, kind: 'bad' },
+    { title: 'เรือดำน้ำดำสำเร็จ', chapter: 4, icon: '🚢', text: 'ปรับถังอับเฉาได้อย่างแม่นยำ รับรางวัลภารกิจ +$160!', cash: 160, move: 0, kind: 'good' },
+    { title: 'ติดหล่มแรงเสียดทาน!', chapter: 4, icon: '🛑', text: 'พื้นขรุขระมาก! ถูกลากไปหยุดที่ช่อง “ติดแรงเสียดทาน!” ทันที', cash: 0, goto: 12, kind: 'bad' },
+    { title: 'สนามแม่เหล็กดูดทรัพย์', chapter: 4, icon: '🧲', text: 'ขั้วแม่เหล็กแรงจัด! ดึงเงินจากคู่แข่งมาให้คุณ $80 ทันที', steal: 80, cash: 0, move: 0, kind: 'good' },
+    { title: 'การกระจัดเป็นศูนย์', chapter: 5, icon: '🔄', text: 'เดินวนกลับมาที่เดิมเสียเวลาเปล่า ถอยหลัง -2 ช่อง และเสีย -$60', cash: -60, move: -2, kind: 'bad' },
+    { title: 'บูสต์อัตราเร็ว!', chapter: 5, icon: '🚄', text: 'เพิ่มความเร็วเฉลี่ยบนทางตรง พุ่งไปข้างหน้า +4 ช่อง!', cash: 0, move: 4, kind: 'good' },
+    { title: 'ของขวัญสายความเร็ว', chapter: 5, icon: '🚀', text: 'ห้องทดลองมอบไอเทม “บูสต์พลังงาน (+2 แต้มเต๋า)” ให้ฟรี 1 ชิ้น!', item: 'boost', cash: 0, move: 0, kind: 'good' },
+    { title: 'กฎอนุรักษ์พลังงาน', chapter: 6, icon: '⚡', text: 'พลังงานไม่สูญหายแค่เปลี่ยนรูป! รับเงินปันผลพลังงาน +$190', cash: 190, move: 0, kind: 'good' },
+    { title: 'ทางลาดชัน!', chapter: 6, icon: '⛰️', text: 'PE เปลี่ยนเป็น KE กลิ้งลงเนินพุ่งตรงไปยังจุดเริ่มต้น (GO) รับโบนัส!', cash: 0, goto: 0, kind: 'good' },
+    { title: 'ดันกำแพงเหนื่อยฟรี', chapter: 6, icon: '🧱', text: 'ออกแรงแทบตายแต่กำแพงไม่ขยับ (Work = 0 J) เสียค่าน้ำดื่ม -$70', cash: -70, move: 0, kind: 'bad' },
+    { title: 'น้ำมันหล่อลื่นฟรี!', chapter: 6, icon: '🛢️', text: 'ลดแรงเสียดทานได้ยอดเยี่ยม! รับไอเทม “น้ำมันลดแรงเสียดทาน” ฟรี 1 ชิ้น', item: 'oil', cash: 0, move: 0, kind: 'good' }
+  ];
+
+  const SORT_CARDS = [
+    { word: 'Mass (มวล)', type: 'scalar' },
+    { word: 'Time (เวลา)', type: 'scalar' },
+    { word: 'Speed (อัตราเร็ว)', type: 'scalar' },
+    { word: 'Distance (ระยะทาง)', type: 'scalar' },
+    { word: 'Temperature (อุณหภูมิ)', type: 'scalar' },
+    { word: 'Energy (พลังงาน)', type: 'scalar' },
+    { word: 'Volume (ปริมาตร)', type: 'scalar' },
+    { word: 'Force (แรง)', type: 'vector' },
+    { word: 'Velocity (ความเร็ว)', type: 'vector' },
+    { word: 'Displacement (การกระจัด)', type: 'vector' },
+    { word: 'Acceleration (ความเร่ง)', type: 'vector' },
+    { word: 'Momentum (โมเมนตัม)', type: 'vector' },
+    { word: 'Weight (น้ำหนัก)', type: 'vector' }
+  ];
+
+  const QUESTIONS = [
+    // Ch 4 Forces
+    { chapter: 4, topic: 'Resultant Force', q: 'กล่องถูกผลัก 5 N ซ้าย และ 3 N ขวา แรงลัพธ์เป็นเท่าใด?', options: ['2 N ไปทางซ้าย', '2 N ไปทางขวา', '8 N ไปทางซ้าย', '0 N'], ans: 0, hint: 'แรงสวนทิศให้นำมาลบกัน', explain: '5 − 3 = 2 N ไปทางซ้าย' },
+    { chapter: 4, topic: 'Resultant Force', q: 'วัตถุกำลังเคลื่อนที่ด้วยความเร็วคงที่ ถ้าแรงลัพธ์ = 0 N จะเป็นอย่างไร?', options: ['หยุดทันที', 'เคลื่อนที่ความเร็วคงที่ต่อไป', 'เร็วขึ้น', 'ถอยหลัง'], ans: 1, hint: 'ไม่มีแรงลัพธ์มากระทำ สถานะไม่เปลี่ยน', explain: 'ยังคงเคลื่อนที่ด้วยความเร็วคงที่เท่าเดิม' },
+    { chapter: 4, topic: 'Liquid Pressure', q: 'ของเหลวหนาแน่น 2,000 kg/m³ ลึก 4 cm (0.04 m), g = 10 ความดันเท่าใด?', options: ['80 Pa', '800 Pa', '8,000 Pa', '80,000 Pa'], ans: 1, hint: 'P = ρ × g × h', explain: '2,000 × 10 × 0.04 = 800 Pa' },
+    { chapter: 4, topic: 'Buoyancy', q: 'วัตถุหนัก 1.25 N ในอากาศ ชั่งในน้ำได้ 0.85 N แรงพยุงเท่าใด?', options: ['0.20 N', '0.40 N', '0.85 N', '2.10 N'], ans: 1, hint: 'น้ำหนักจริง − น้ำหนักในน้ำ', explain: '1.25 − 0.85 = 0.40 N' },
+    { chapter: 4, topic: 'Archimedes', q: 'วัตถุหนัก 10 N มีแรงพยุง 20 N จะเป็นอย่างไร?', options: ['จม', 'ลอยขึ้น', 'ค้างกลางน้ำ', 'จมแล้วลอย'], ans: 1, hint: 'เทียบแรงพยุงกับน้ำหนัก', explain: 'แรงพยุง (20 N) > น้ำหนัก (10 N) จึงลอยขึ้น' },
+    { chapter: 4, topic: 'Friction', q: 'ผลักรถจอดนิ่ง 250 N แต่ไม่ขยับ เกิดแรงเสียดทานใดและเท่าใด?', options: ['250 N Kinetic', '8,330 N Kinetic', '250 N Static', '0 N'], ans: 2, hint: 'ยังไม่เคลื่อนที่ = Static friction', explain: 'Static friction = 250 N สมดุลกับแรงผลัก' },
+    { chapter: 4, topic: 'Moment', q: 'ออกแรง 30 N ห่างจากจุดหมุน 20 cm (0.2 m) เกิดโมเมนต์เท่าใด?', options: ['1.5 Nm', '6 Nm', '60 Nm', '600 Nm'], ans: 1, hint: 'M = F × d (หน่วย m)', explain: '30 × 0.2 = 6 Nm' },
+    { chapter: 4, topic: 'Natural Fields', q: 'บริเวณใดของแท่งแม่เหล็กที่มีสนามแม่เหล็กแรงที่สุด?', options: ['ตรงกลางแท่ง', 'บริเวณขั้วแม่เหล็ก (N, S)', 'ด้านข้าง', 'เท่ากันทุกจุด'], ans: 1, hint: 'ผงเหล็กจะเกาะแน่นที่สุดที่ปลายทั้งสองข้าง', explain: 'สนามแม่เหล็กแรงที่สุดที่ขั้วแม่เหล็ก' },
+    // Ch 5 Motion
+    { chapter: 5, topic: 'Scalar & Vector', q: 'ข้อใดเป็นปริมาณเวกเตอร์ (Vector quantity)?', options: ['Work', 'Momentum', 'Speed', 'Power'], ans: 1, hint: 'ปริมาณที่มีทั้งขนาดและทิศทาง', explain: 'Momentum มีทิศทางเดียวกับความเร็ว' },
+    { chapter: 5, topic: 'Scalar & Vector', q: 'ข้อใด “ไม่ใช่” ปริมาณสเกลาร์?', options: ['Area', 'Density', 'Force', 'Mass'], ans: 2, hint: 'ปริมาณที่ต้องระบุทิศทาง', explain: 'Force เป็นปริมาณเวกเตอร์' },
+    { chapter: 5, topic: 'Distance & Disp.', q: 'เดินตะวันออก 4 m แล้วเดินเหนือ 3 m ได้ระยะทางและการกระจัดเท่าใด?', options: ['7 m และ 5 m', '5 m และ 7 m', '7 m และ 7 m', '1 m และ 5 m'], ans: 0, hint: 'การกระจัดใช้พีทาโกรัส √(4² + 3²)', explain: 'Distance = 7 m | Displacement = 5 m' },
+    { chapter: 5, topic: 'Distance & Disp.', q: 'เดินจาก C ไป D 50 m แล้วเดินกลับ C การกระจัดเป็นเท่าใด?', options: ['0 m', '25 m', '50 m', '100 m'], ans: 0, hint: 'กลับมาจุดเริ่มต้นพอดี', explain: 'Displacement = 0 m' },
+    { chapter: 5, topic: 'Speed & Velocity', q: 'รถวิ่งระยะทาง 50 km ใน 30 นาที (0.5 h) อัตราเร็วเฉลี่ยเท่าใด?', options: ['25 km/h', '50 km/h', '75 km/h', '100 km/h'], ans: 3, hint: 'Speed = Distance ÷ Time', explain: '50 ÷ 0.5 = 100 km/h' },
+    { chapter: 5, topic: 'Speed & Velocity', q: 'จากข้อเดิม หากการกระจัด = 25 km ทิศ SE ความเร็วเฉลี่ยเท่าใด?', options: ['25 km/h', '50 km/h (SE)', '75 km/h (SE)', '100 km/h (SE)'], ans: 1, hint: 'Velocity = Displacement ÷ Time', explain: '25 ÷ 0.5 = 50 km/h SE' },
+    // Ch 6 Work & Energy
+    { chapter: 6, topic: 'Work', q: 'สถานการณ์ใด “ไม่เกิดงาน” ในทางฟิสิกส์?', options: ['ยกกระเป๋าขึ้นชั้น 2', 'ถือกระเป๋าเดินแนวราบ 5 m', 'รถลากรถอีกคัน', 'พายเรือไปข้างหน้า'], ans: 1, hint: 'แรงตั้งฉากกับการกระจัด = ไม่มีงาน', explain: 'แรงยกขึ้นตั้งฉากกับการเดินแนวราบ' },
+    { chapter: 6, topic: 'Work', q: 'ดันโต๊ะด้วยแรง 50 N จากระยะ 5 m เหลือ 2 m เกิดงานเท่าใด?', options: ['100 J', '150 J', '250 J', '350 J'], ans: 1, hint: 'W = F × s (s = 5 − 2)', explain: '50 × 3 = 150 J' },
+    { chapter: 6, topic: 'Power', q: 'ลิงหนัก 200 N ปีนสูง 15 m ใน 8 วินาที สร้างกำลังเท่าใด?', options: ['37.5 W', '106.6 W', '375 W', '2,400 W'], ans: 2, hint: 'P = (F × s) ÷ t', explain: '3,000 ÷ 8 = 375 W' },
+    { chapter: 6, topic: 'Power', q: 'ลากกล่อง 200 N เป็นระยะ 5 m ด้วยกำลัง 100 W ใช้เวลากี่วินาที?', options: ['2 s', '5 s', '10 s', '20 s'], ans: 2, hint: 't = W ÷ P', explain: '1,000 ÷ 100 = 10 s' },
+    { chapter: 6, topic: 'Simple Machines', q: 'รถเข็นดิน (Wheelbarrow) เป็นคานอันดับใด?', options: ['อันดับ 1', 'อันดับ 2', 'อันดับ 3', 'อันดับ 4'], ans: 1, hint: 'Load อยู่ตรงกลาง', explain: 'จัดเป็นคานอันดับ 2' },
+    { chapter: 6, topic: 'Simple Machines', q: 'เสาธงใช้เครื่องกลอย่างง่ายชนิดใด?', options: ['พื้นเอียง', 'รอก (Pulley)', 'คาน', 'ลิ่ม'], ans: 1, hint: 'ช่วยเปลี่ยนทิศแรงดึง', explain: 'ใช้รอก (Pulley)' },
+    { chapter: 6, topic: 'Energy', q: 'ข้อใดมีพลังงานศักย์ยืดหยุ่น (Elastic PE)?', options: ['น้ำไหล', 'สปริงถูกกดอัด', 'หลอดไฟสว่าง', 'ถ่านหิน'], ans: 1, hint: 'พลังงานจากการยืด/กดอัด', explain: 'สปริงที่ถูกกดอัดสะสม Elastic PE' },
+    { chapter: 6, topic: 'Energy', q: 'ลูกบอลกลิ้งลงจากทางลาดลื่น พลังงานเปลี่ยนอย่างไร?', options: ['PE → KE', 'เคมี → KE', 'KE → เสียง', 'KE → PE'], ans: 0, hint: 'ต่ำลงแต่เร็วขึ้น', explain: 'พลังงานศักย์เปลี่ยนเป็นพลังงานจลน์' }
+  ];
+
+
+  // ---------------- ONLINE MULTIPLAYER ROOM (PeerJS WebRTC P2P) ----------------
+  const net = {
+    peer: null,
+    conn: null,
+    conns: {}, // host: peerId -> DataConnection
+    roomCode: null,
+    isHost: false,
+    active: false,
+    myIdx: 0,
+    lobbyPlayers: []
+  };
+
+  function setOnlineStatus(txt, ok = false) {
+    const b = document.getElementById('online-status-badge');
+    if (!b) return;
+    b.textContent = txt;
+    b.className = `px-2.5 py-1 rounded-full border text-[11px] font-bold ${ok ? 'bg-emerald-100 border-emerald-300 text-emerald-800' : 'bg-white border-indigo-200 text-indigo-700'}`;
+  }
+
+  function serializeState() {
+    if (!state) return null;
+    return {
+      mode: state.mode,
+      maxRounds: state.maxRounds,
+      round: state.round,
+      turnIndex: state.turnIndex,
+      lastDice: state.lastDice,
+      owners: state.owners,
+      houses: state.houses,
+      globalEvent: state.globalEvent,
+      logs: state.logs.slice(0, 30),
+      stats: state.stats,
+      players: state.players.map(p => ({
+        idx: p.idx, name: p.name, role: p.role, cash: p.cash, pos: p.pos,
+        color: p.color, isBot: p.isBot, stuck: p.stuck, badge: p.badge,
+        streak: p.streak, maxStreak: p.maxStreak || 0, items: p.items,
+        missionDone: p.missionDone,
+        missionMeta: p.mission ? { id: p.mission.id, label: p.mission.label, target: p.mission.target } : null
+      }))
+    };
+  }
+
+  function hydrateState(snap) {
+    const progressById = {
+      ch4: idx => getZoneCount(idx, 4),
+      ch5: idx => getZoneCount(idx, 5),
+      ch6: idx => getZoneCount(idx, 6),
+      houses: idx => TILES.filter(t => t.type === 'prop' && state.owners[t.id] === idx).reduce((s, t) => s + (state.houses[t.id] || 0), 0),
+      streak: idx => state.players[idx].maxStreak || 0
+    };
+    state = {
+      ...snap,
+      busy: false,
+      boostActive: false,
+      challengeStartAt: 0,
+      pools: { 4: [], 5: [], 6: [] },
+      cardPool: [],
+      players: snap.players.map(p => ({
+        ...p,
+        mission: p.missionMeta ? { ...p.missionMeta, progress: progressById[p.missionMeta.id] || (() => 0) } : null
+      }))
+    };
+  }
+
+  function broadcastMessage(msg) {
+    if (net.isHost) {
+      Object.values(net.conns).forEach(c => { if (c && c.open) c.send(msg); });
+    } else if (net.conn && net.conn.open) {
+      net.conn.send(msg);
+    }
+  }
+
+  function broadcastGameState() {
+    broadcastMessage({ type: 'state_sync', state: serializeState() });
+  }
+
+  function renderLobby() {
+    const wrap = document.getElementById('lobby-players-wrap');
+    const list = document.getElementById('lobby-players-list');
+    if (!wrap || !list) return;
+    if (!net.roomCode) { wrap.classList.add('hidden'); return; }
+    wrap.classList.remove('hidden');
+    list.innerHTML = net.lobbyPlayers.map((pl, i) => `
+      <div class="flex items-center justify-between bg-white px-3 py-2 rounded-xl border border-indigo-200 text-xs font-bold">
+        <span>${i === 0 ? '👑 ' : '👤 '}${pl.name} ${i === 0 ? '(หัวหน้าห้อง)' : ''}</span>
+        <div class="flex items-center gap-2">
+          <span class="text-[10px] text-slate-500">${pl.role}</span>
+          ${(net.isHost && i !== 0) ? `<button type="button" data-kick-lobby="${pl.peerId}" class="px-2 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-800 text-[10px] font-extrabold">เตะออก</button>` : ''}
+        </div>
+      </div>
+    `).join('');
+    list.querySelectorAll('[data-kick-lobby]').forEach(btn => {
+      btn.addEventListener('click', () => kickLobbyPeer(btn.dataset.kickLobby));
+    });
+  }
+
+  function kickLobbyPeer(peerId) {
+    const conn = net.conns[peerId];
+    if (conn) {
+      try { conn.send({ type: 'kicked' }); } catch (e) {}
+      setTimeout(() => { try { conn.close(); } catch (e) {} }, 120);
+      delete net.conns[peerId];
+    }
+    net.lobbyPlayers = net.lobbyPlayers.filter(p => p.peerId !== peerId);
+    broadcastMessage({ type: 'lobby_sync', players: net.lobbyPlayers });
+    renderLobby();
+    toast('🚫 เตะผู้เล่นออกจากห้องแล้ว');
+  }
+
+  function kickPlayerInGame(idx) {
+    if (!net.isHost || idx === 0) return;
+    Object.entries(net.conns).forEach(([pid, c]) => {
+      try { c.send({ type: 'kicked' }); } catch (e) {}
+      setTimeout(() => { try { c.close(); } catch (e) {} }, 120);
+      delete net.conns[pid];
+    });
+    const kickedName = state.players[idx].name;
+    state.players[idx].isBot = true;
+    state.players[idx].name = 'บอท (แทนที่)';
+    state.players[idx].badge = 'B';
+    addLog(`🚫 หัวหน้าห้องเตะ ${kickedName} ออกจากห้อง (บอทเล่นแทน)`);
+    toast(`🚫 เตะ ${kickedName} ออกแล้ว`);
+    renderAll();
+  }
+
+  function cleanupNetwork() {
+    if (net.conn) { try { net.conn.close(); } catch (e) {} net.conn = null; }
+    Object.values(net.conns).forEach(c => { try { c.close(); } catch (e) {} });
+    net.conns = {};
+    if (net.peer) { try { net.peer.destroy(); } catch (e) {} net.peer = null; }
+    net.roomCode = null; net.isHost = false; net.active = false; net.lobbyPlayers = [];
+    document.getElementById('room-code-box')?.classList.add('hidden');
+    document.getElementById('online-actions-row')?.classList.remove('hidden');
+    renderLobby();
+    setOnlineStatus('ยังไม่ได้เชื่อมต่อ', false);
+    const startBtn = document.getElementById('start-game-btn');
+    if (startBtn && setupMode === 'online') startBtn.disabled = true;
+  }
+
+  function handleIncomingData(data, conn) {
+    if (!data || !data.type) return;
+    if (net.isHost) {
+      if (data.type === 'join_req') {
+        if (net.lobbyPlayers.length >= 2) {
+          conn.send({ type: 'room_full' });
+          return setTimeout(() => conn.close(), 150);
+        }
+        net.conns[conn.peer] = conn;
+        net.lobbyPlayers.push({ peerId: conn.peer, name: (data.name || 'เพื่อน').slice(0, 14), role: data.role || 'energy' });
+        broadcastMessage({ type: 'lobby_sync', players: net.lobbyPlayers });
+        renderLobby();
+        setOnlineStatus(`เพื่อนเข้าห้องแล้ว (${net.lobbyPlayers.length}/2)`, true);
+        toast(`👋 ${data.name} เข้าห้องมาแล้ว!`);
+      } else if (data.type === 'state_sync' && data.state) {
+        hydrateState(data.state);
+        renderAll();
+      }
+    } else {
+      if (data.type === 'lobby_sync') {
+        net.lobbyPlayers = data.players || [];
+        renderLobby();
+      } else if (data.type === 'room_full') {
+        toast('ห้องเต็มแล้ว (รองรับสูงสุด 2 คน)');
+        cleanupNetwork();
+      } else if (data.type === 'kicked') {
+        cleanupNetwork();
+        closeModal();
+        document.getElementById('game-screen').classList.add('hidden');
+        document.getElementById('setup-screen').classList.remove('hidden');
+        toast('🚫 คุณถูกหัวหน้าห้องเตะออกจากห้อง');
+      } else if (data.type === 'game_start' && data.state) {
+        net.active = true;
+        net.myIdx = 1;
+        hydrateState(data.state);
+        document.getElementById('setup-screen').classList.add('hidden');
+        document.getElementById('game-screen').classList.remove('hidden');
+        renderAll();
+        toast('🎮 เกมออนไลน์เริ่มแล้ว!');
+      } else if (data.type === 'state_sync' && data.state) {
+        hydrateState(data.state);
+        renderAll();
+      }
+    }
+  }
+
+  function wireOnlineButtons() {
+    document.getElementById('create-room-btn')?.addEventListener('click', () => {
+      if (typeof Peer === 'undefined') return toast('ไม่สามารถโหลด PeerJS ได้ (ต้องต่ออินเทอร์เน็ต)');
+      cleanupNetwork();
+      const code = String(Math.floor(100000 + Math.random() * 900000));
+      setOnlineStatus('กำลังสร้างห้อง...', false);
+      const peer = new Peer(`physm2-${code}`);
+      net.peer = peer;
+      peer.on('open', () => {
+        setupMode = 'online';
+        document.querySelectorAll('.mode-btn').forEach(b => {
+          const a = b.dataset.mode === 'online';
+          b.className = `mode-btn p-2 rounded-xl border-2 font-bold text-xs ${a ? 'border-sky-600 bg-sky-50 text-sky-800' : 'border-slate-200 bg-white text-slate-700'}`;
+        });
+        document.getElementById('start-game-btn').textContent = 'เริ่มเกมออนไลน์ (เฉพาะคนสร้างห้อง) 🌐';
+        net.roomCode = code;
+        net.isHost = true;
+        net.myIdx = 0;
+        const myName = document.getElementById('p1-name').value.trim() || 'หัวหน้าห้อง';
+        const myRole = document.getElementById('p1-role').value;
+        net.lobbyPlayers = [{ peerId: peer.id, name: myName, role: myRole }];
+        document.getElementById('room-code-display').textContent = code;
+        document.getElementById('room-code-box').classList.remove('hidden');
+        document.getElementById('online-actions-row').classList.add('hidden');
+        document.getElementById('start-game-btn').disabled = false;
+        setOnlineStatus('สร้างห้องสำเร็จ รอเพื่อน...', true);
+        renderLobby();
+      });
+      peer.on('connection', conn => {
+        conn.on('data', data => handleIncomingData(data, conn));
+        conn.on('close', () => {
+          delete net.conns[conn.peer];
+          net.lobbyPlayers = net.lobbyPlayers.filter(p => p.peerId !== conn.peer);
+          renderLobby();
+        });
+      });
+      peer.on('error', () => {
+        toast('สร้างห้องไม่สำเร็จ ลองกดใหม่อีกครั้ง');
+        cleanupNetwork();
+      });
+    });
+
+    document.getElementById('join-room-btn')?.addEventListener('click', () => {
+      if (typeof Peer === 'undefined') return toast('ไม่สามารถโหลด PeerJS ได้ (ต้องต่ออินเทอร์เน็ต)');
+      const code = (document.getElementById('join-room-input').value || '').trim();
+      if (!/^\d{6}$/.test(code)) return toast('กรุณาใส่เลขห้อง 6 หลักให้ถูกต้อง');
+      cleanupNetwork();
+      setOnlineStatus(`กำลังเข้าห้อง ${code}...`, false);
+      const peer = new Peer();
+      net.peer = peer;
+      peer.on('open', () => {
+        const conn = peer.connect(`physm2-${code}`, { reliable: true });
+        net.conn = conn;
+        conn.on('open', () => {
+          setupMode = 'online';
+          document.querySelectorAll('.mode-btn').forEach(b => {
+            const a = b.dataset.mode === 'online';
+            b.className = `mode-btn p-2 rounded-xl border-2 font-bold text-xs ${a ? 'border-sky-600 bg-sky-50 text-sky-800' : 'border-slate-200 bg-white text-slate-700'}`;
+          });
+          document.getElementById('start-game-btn').textContent = 'รอหัวหน้าห้องกดเริ่มเกม 🌐';
+          document.getElementById('start-game-btn').disabled = true;
+          net.roomCode = code;
+          net.isHost = false;
+          net.myIdx = 1;
+          document.getElementById('room-code-display').textContent = code;
+          document.getElementById('room-code-box').classList.remove('hidden');
+          document.getElementById('online-actions-row').classList.add('hidden');
+          setOnlineStatus(`เข้าห้อง ${code} สำเร็จ! รอหัวหน้าห้องเริ่ม`, true);
+          conn.send({
+            type: 'join_req',
+            name: document.getElementById('p1-name').value.trim() || 'เพื่อน',
+            role: document.getElementById('p1-role').value
+          });
+        });
+        conn.on('data', data => handleIncomingData(data, conn));
+        conn.on('close', () => {
+          if (net.roomCode) {
+            toast('การเชื่อมต่อกับห้องถูกปิด');
+            cleanupNetwork();
+          }
+        });
+      });
+      peer.on('error', () => {
+        toast('ไม่พบเลขห้องนี้ หรือเชื่อมต่อไม่ได้');
+        cleanupNetwork();
+      });
+    });
+
+    document.getElementById('copy-room-btn')?.addEventListener('click', () => {
+      if (!net.roomCode) return;
+      navigator.clipboard?.writeText(net.roomCode).then(() => toast(`คัดลอกเลขห้อง ${net.roomCode} แล้ว!`)).catch(() => toast(`เลขห้องคือ ${net.roomCode}`));
+    });
+    document.getElementById('leave-room-btn')?.addEventListener('click', cleanupNetwork);
+  }
+  wireOnlineButtons();
+
+  // ---------------- STATE ----------------
+  let setupMode = 'bot';
+  let setupRounds = 15;
+  let state = null;
+  let activeTimer = null;
+
+  function clearActiveTimer() { if (activeTimer) { clearInterval(activeTimer); activeTimer = null; } }
+
+  document.querySelectorAll('.mode-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      setupMode = btn.dataset.mode;
+      document.querySelectorAll('.mode-btn').forEach(b => {
+        const a = b.dataset.mode === setupMode;
+        b.className = `mode-btn p-2 rounded-xl border-2 font-bold text-xs ${a ? 'border-sky-600 bg-sky-50 text-sky-800' : 'border-slate-200 bg-white text-slate-700'}`;
+      });
+      document.getElementById('p2-name').value = setupMode === 'bot' ? 'บอทฟิสิกส์' : 'ผู้เล่น 2';
+      const lobby = document.getElementById('online-lobby-panel');
+      const p2Card = document.getElementById('p2-name').closest('.p-3\.5');
+      if (lobby) lobby.classList.remove('hidden');
+      if (p2Card) p2Card.classList.toggle('hidden', setupMode === 'online');
+      const startBtn = document.getElementById('start-game-btn');
+      if (startBtn) {
+        startBtn.textContent = setupMode === 'online' ? 'เริ่มเกมออนไลน์ (เฉพาะคนสร้างห้อง) 🌐' : 'เริ่มเกมกระดานใหญ่ 24 ช่อง 🎲';
+        startBtn.disabled = (setupMode === 'online' && !net.isHost);
+      }
+    });
+  });
+
+  document.querySelectorAll('.round-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      setupRounds = Number(btn.dataset.rounds);
+      document.querySelectorAll('.round-btn').forEach(b => {
+        const a = Number(b.dataset.rounds) === setupRounds;
+        b.className = `round-btn p-2.5 rounded-xl border-2 font-bold text-sm ${a ? 'border-sky-600 bg-sky-50 text-sky-800' : 'border-slate-200 bg-white text-slate-700'}`;
+      });
+    });
+  });
+
+  document.getElementById('start-game-btn').addEventListener('click', startGame);
+  document.getElementById('sound-btn').addEventListener('click', () => {
+    soundOn = !soundOn;
+    document.getElementById('sound-btn').textContent = soundOn ? '🔊' : '🔇';
+  });
+  document.getElementById('restart-btn').addEventListener('click', () => {
+    clearActiveTimer(); closeModal();
+    document.getElementById('game-screen').classList.add('hidden');
+    document.getElementById('setup-screen').classList.remove('hidden');
+  });
+  document.getElementById('shop-btn').addEventListener('click', openShopModal);
+
+  function startGame() {
+    if (setupMode === 'online' && !net.isHost) return toast('รอคนสร้างห้องกดเริ่มเกมนะ!');
+    ensureAudio(); clearActiveTimer();
+    const p1Name = document.getElementById('p1-name').value.trim() || 'ผู้เล่น 1';
+    const p2Name = document.getElementById('p2-name').value.trim() || (setupMode === 'bot' ? 'บอทฟิสิกส์' : 'ผู้เล่น 2');
+    const p1Role = document.getElementById('p1-role').value;
+    const p2Role = document.getElementById('p2-role').value;
+
+    state = {
+      mode: setupMode,
+      maxRounds: setupRounds,
+      round: 1,
+      turnIndex: 0,
+      busy: false,
+      lastDice: 1,
+      boostActive: false,
+      players: [
+        { idx: 0, name: p1Name, role: p1Role, cash: 1800 + (p1Role === 'force' ? 150 : 0), pos: 0, color: '#0284c7', isBot: false, stuck: 0, badge: '1', streak: 0, items: { boost: 0, shield: 0, oil: 0 }, mission: null, missionDone: false, maxStreak: 0 },
+        { idx: 1, name: p2Name, role: p2Role, cash: 1800 + (p2Role === 'force' ? 150 : 0), pos: 0, color: '#e11d48', isBot: setupMode === 'bot', badge: setupMode === 'bot' ? 'B' : '2', streak: 0, items: { boost: 0, shield: 0, oil: 0 }, mission: null, missionDone: false, maxStreak: 0 }
+      ],
+      owners: {}, houses: {},
+      globalEvent: null,
+      challengeStartAt: 0,
+      pools: { 4: [], 5: [], 6: [] },
+      cardPool: [],
+      logs: [],
+      stats: { 4: { c: 0, w: 0 }, 5: { c: 0, w: 0 }, 6: { c: 0, w: 0 } }
+    };
+
+    document.getElementById('setup-screen').classList.add('hidden');
+    document.getElementById('game-screen').classList.remove('hidden');
+    assignSecretMissions();
+    if (setupMode === 'online' && net.isHost) {
+      net.active = true;
+      net.myIdx = 0;
+      const guest = net.lobbyPlayers[1];
+      if (guest) {
+        state.players[1].name = guest.name;
+        state.players[1].role = guest.role;
+        state.players[1].cash = 1800 + (guest.role === 'force' ? 150 : 0);
+        state.players[1].isBot = false;
+        state.players[1].badge = '2';
+      } else {
+        state.players[1].name = 'บอทฟิสิกส์';
+        state.players[1].isBot = true;
+        state.players[1].badge = 'B';
+      }
+      broadcastMessage({ type: 'game_start', state: serializeState() });
+    } else {
+      net.active = false;
+    }
+    addLog(`เริ่มเกม 24 ช่อง (18 ที่ดิน)! ทุนเริ่มต้นคนละ $1,800 • แจกภารกิจลับคนละ 1 อย่าง`);
+    renderAll();
+  }
+
+  // ---------------- HELPERS ----------------
+  function toast(msg) {
+    const root = document.getElementById('toast-root');
+    const el = document.createElement('div');
+    el.className = 'toast'; el.textContent = msg;
+    root.innerHTML = ''; root.appendChild(el);
+    setTimeout(() => { if (el.parentNode) el.remove(); }, 2200);
+  }
+  function addLog(msg) {
+    state.logs.unshift(msg);
+    if (state.logs.length > 26) state.logs.pop();
+    renderLog();
+  }
+  function shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+  function drawQuestion(ch) {
+    if (!state.pools[ch] || state.pools[ch].length === 0) {
+      state.pools[ch] = shuffle(QUESTIONS.filter(q => q.chapter === ch));
+    }
+    return state.pools[ch].pop();
+  }
+  function drawChanceCard() {
+    if (!state.cardPool || state.cardPool.length === 0) {
+      state.cardPool = shuffle(CHANCE_CARDS);
+    }
+    return state.cardPool.pop();
+  }
+  function getZoneCount(pIdx, ch) {
+    return TILES.filter(t => t.type === 'prop' && t.chapter === ch && state.owners[t.id] === pIdx).length;
+  }
+  function getZoneMult(pIdx, ch) {
+    if (pIdx === undefined) return 1;
+    const c = getZoneCount(pIdx, ch);
+    if (c >= 6) return 2;
+    if (c >= 3) return 1.5;
+    return 1;
+  }
+  function getRent(tile) {
+    const h = state.houses[tile.id] || 0;
+    const owner = state.owners[tile.id];
+    const evMult = (state.globalEvent && state.globalEvent.id === 'gravity') ? 1.5 : 1;
+    return Math.round(tile.rent * (1 + h * 0.65) * getZoneMult(owner, tile.chapter) * evMult);
+  }
+  function getBuyPrice(p, tile) {
+    return (p.role === 'force' && tile.chapter === 4) ? Math.round(tile.price * 0.85) : tile.price;
+  }
+  function getUpgradePrice(p, tile) {
+    const base = p.role === 'energy' ? tile.upgrade * 0.8 : tile.upgrade;
+    const evDisc = (state.globalEvent && state.globalEvent.id === 'clean_energy') ? 0.5 : 1;
+    return Math.round(base * evDisc);
+  }
+  function calcNetWorth(pIdx) {
+    let total = state.players[pIdx].cash;
+    for (const t of TILES) {
+      if (t.type === 'prop' && state.owners[t.id] === pIdx) {
+        total += t.price + (state.houses[t.id] || 0) * t.upgrade;
+      }
+    }
+    return total;
+  }
+  function dicePips(num) {
+    const map = { 1:[4], 2:[0,8], 3:[0,4,8], 4:[0,2,6,8], 5:[0,2,4,6,8], 6:[0,2,3,5,6,8] };
+    const on = new Set(map[num] || [4]);
+    let s = ''; for (let i = 0; i < 9; i++) s += `<span class="pip ${on.has(i)?'on':''}"></span>`;
+    return s;
+  }
+
+  // ---------------- RENDER ----------------
+  function renderAll() {
+    checkSecretMissions(); renderGlobalEventBanner(); renderBoard(); renderPlayers(); renderZones(); renderLog();
+    document.getElementById('round-badge').textContent = state.maxRounds >= 99 ? `รอบ ${state.round}` : `รอบ ${state.round} / ${state.maxRounds}`;
+    const notMyTurnOnline = net.active && state.turnIndex !== net.myIdx;
+    document.getElementById('shop-btn').disabled = state.busy || state.players[state.turnIndex].isBot || notMyTurnOnline;
+  }
+  function renderLog() {
+    document.getElementById('event-log').innerHTML = state.logs.map((l, i) =>
+      `<div class="px-2.5 py-1.5 rounded-lg ${i === 0 ? 'bg-amber-50 border border-amber-200 font-semibold' : 'bg-slate-50'}">${l}</div>`
+    ).join('');
+  }
+  function renderZones() {
+    document.getElementById('zone-progress').innerHTML = [4, 5, 6].map(ch => {
+      const m = CH_META[ch];
+      const p0 = getZoneCount(0, ch), p1 = getZoneCount(1, ch);
+      const badge = p0 >= 6 ? `👑 ${state.players[0].name} ×2` : p1 >= 6 ? `👑 ${state.players[1].name} ×2` :
+        p0 >= 3 ? `${state.players[0].name} ×1.5` : p1 >= 3 ? `${state.players[1].name} ×1.5` : '';
+      return `
+        <div class="flex items-center justify-between px-2.5 py-1.5 rounded-xl border ${m.border} ${m.bg} ${m.text} font-bold">
+          <span>${m.label}</span>
+          <span>
+            ${badge ? `<span class="mr-1.5">${badge}</span>` : ''}
+            <span class="text-sky-700">${p0}</span>/<span class="text-rose-600">${p1}</span> (6)
+          </span>
+        </div>
+      `;
+    }).join('');
+  }
+  function renderPlayers() {
+    document.getElementById('players-panel').innerHTML = state.players.map((p, idx) => {
+      const isTurn = idx === state.turnIndex;
+      const owned = TILES.filter(t => t.type === 'prop' && state.owners[t.id] === idx).length;
+      const inv = [];
+      if (p.items.boost > 0) inv.push(`🚀×${p.items.boost}`);
+      if (p.items.shield > 0) inv.push(`🎫×${p.items.shield}`);
+      if (p.items.oil > 0) inv.push(`🛢️×${p.items.oil}`);
+      const kickBtn = (net.active && net.isHost && idx !== 0 && !p.isBot) ? `<button type="button" data-kick-game="${idx}" class="mt-1.5 w-full py-1 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-[10px] font-extrabold">🚫 เตะผู้เล่นนี้ออกจากห้อง</button>` : '';
+      const mLine = p.mission ? `<div class="mt-1.5 px-2 py-1 rounded-lg text-[10px] font-bold ${p.missionDone ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-indigo-50 text-indigo-800 border border-indigo-200'}">${p.missionDone ? '✅ สำเร็จ: ' : '🎯 ภารกิจลับ: '}${p.mission.label} ${p.missionDone ? '(+$300)' : `(${p.mission.progress(p.idx)}/${p.mission.target})`}</div>` : '';
+      return `
+        <div class="bg-white rounded-2xl border-2 p-3 shadow-sm ${isTurn ? 'border-amber-400 ring-2 ring-amber-200' : 'border-slate-200'}">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-full flex items-center justify-center text-white font-extrabold shadow" style="background:${p.color}">${p.badge}</div>
+              <div>
+                <div class="font-extrabold text-sm flex items-center gap-1 flex-wrap">
+                  ${p.name}
+                  <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600">${ROLES[p.role].icon} ${ROLES[p.role].name}</span>
+                  ${p.streak >= 2 ? `<span class="text-[10px] px-1.5 py-0.5 rounded-full bg-orange-100 text-orange-700">🔥${p.streak}</span>` : ''}
+                </div>
+                <div class="text-[11px] text-slate-500">รวม $${calcNetWorth(idx)} • ที่ดิน ${owned}/18 ${inv.length ? '• ' + inv.join(' ') : ''}</div>
+              </div>
+            </div>
+            <div class="text-lg font-extrabold ${p.cash < 150 ? 'text-rose-600' : 'text-emerald-700'}">$${p.cash}</div>
+          </div>
+        </div>
+        ${mLine}
+        </div>
+      `;
+    }).join('');
+    document.querySelectorAll('[data-kick-game]').forEach(btn => {
+      btn.addEventListener('click', () => kickPlayerInGame(Number(btn.dataset.kickGame)));
+    });
+  }
+  function renderBoard() {
+    const board = document.getElementById('board');
+    const cur = state.players[state.turnIndex];
+    let html = '';
+
+    for (const tile of TILES) {
+      const ownerIdx = state.owners[tile.id];
+      const owner = ownerIdx !== undefined ? state.players[ownerIdx] : null;
+      const h = state.houses[tile.id] || 0;
+      const mult = tile.chapter && ownerIdx !== undefined ? getZoneMult(ownerIdx, tile.chapter) : 1;
+      const tokens = state.players.filter(p => p.pos === tile.id).map(p => `<div class="token" style="background:${p.color}">${p.badge}</div>`).join('');
+      const housesHtml = h > 0 ? Array.from({ length: h }, () => '🏠').join('') : '';
+
+      let cls = '';
+      if (tile.type === 'go') cls = 'tile-corner go-tile';
+      else if (tile.type === 'friction') cls = 'tile-corner friction-tile';
+      else if (tile.type === 'chance') cls = 'tile-card-spot';
+
+      html += `
+        <div class="tile ${cls} ${cur.pos === tile.id ? 'active-tile' : ''} ${mult >= 2 ? 'monopoly-tile' : ''}"
+             data-tile-id="${tile.id}" style="grid-row:${tile.pos[0]}; grid-column:${tile.pos[1]};">
+          ${tile.chapter ? `<div class="tile-band" style="background:${CH_META[tile.chapter].color}"></div>` : ''}
+          ${owner ? `<span class="owner-dot" style="background:${owner.color}"></span>` : ''}
+          ${mult >= 2 ? `<span class="monopoly-crown">👑</span>` : ''}
+          <div class="tile-body">
+            <div class="tile-icon">${tile.icon}</div>
+            <div class="tile-name">${tile.short}</div>
+            ${tile.type === 'prop'
+              ? `<div class="houses-row">${housesHtml}</div><div class="tile-price">${owner ? `$${getRent(tile)}${mult>1?`×${mult}`:''}` : `$${tile.price}`}</div>`
+              : `<div class="tile-price text-[8px] text-slate-600">${tile.type === 'go' ? '+$300' : tile.type === 'friction' ? 'หยุด 1 ตา' : 'พลิกการ์ด'}</div>`
+            }
+          </div>
+          ${tokens ? `<div class="tokens-row">${tokens}</div>` : ''}
+        </div>
+      `;
+    }
+
+    const boostReady = state.boostActive ? '<span class="px-2 py-0.5 rounded-full bg-orange-100 text-orange-700 text-[10px] font-bold">🚀 บูสต์ +2 พร้อม!</span>' : '';
+    const canUseBoost = !cur.isBot && !state.busy && cur.items.boost > 0 && !state.boostActive && cur.stuck === 0;
+
+    html += `
+      <div class="board-center">
+        <div class="text-center space-y-1">
+          <div class="text-[10px] font-bold tracking-wider text-slate-400 uppercase">M.2 Science Chapters 4–6</div>
+          <div class="text-lg sm:text-2xl font-extrabold text-slate-800 leading-tight">เกมเศรษฐีฟิสิกส์</div>
+          <div class="flex items-center justify-center gap-1.5 flex-wrap">
+            <span class="text-xs font-bold px-3 py-0.5 rounded-full text-white" style="background:${cur.color}">
+              ${cur.isBot ? '🤖 ' : ''}ตาของ ${cur.name}
+            </span>
+            ${boostReady}
+          </div>
+        </div>
+
+        <div class="flex items-center justify-center gap-5 sm:gap-7 my-2">
+          <div class="flex flex-col items-center gap-2">
+            <div id="dice-el" class="dice-box">${dicePips(state.lastDice)}</div>
+            <div class="flex items-center gap-1.5">
+              <button id="roll-btn" class="btn-primary text-xs sm:text-sm px-4 sm:px-5 py-2.5" ${state.busy || cur.isBot ? 'disabled' : ''}>
+                ${cur.stuck > 0 ? 'ปลดล็อกแรงเสียดทาน 🎲' : 'ทอยลูกเต๋า 🎲'}
+              </button>
+              ${canUseBoost ? `<button id="use-boost-btn" class="px-2.5 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs shadow">🚀+2</button>` : ''}
+            </div>
+          </div>
+
+          <div class="hidden sm:flex flex-col items-center gap-1.5 text-center">
+            <div class="mini-deck">🧪</div>
+            <div class="text-[10px] font-extrabold text-amber-800">กองการ์ดทดลอง</div>
+            <div class="text-[9px] text-slate-500">ตกช่อง 🃏 เพื่อพลิกเปิด!</div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-center gap-1.5 text-[10px] font-bold">
+          <span class="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800">บท 4 Forces</span>
+          <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">บท 5 Motion</span>
+          <span class="px-2 py-0.5 rounded-full bg-orange-100 text-orange-800">บท 6 Energy</span>
+          <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">🃏 การ์ด 3D</span>
+        </div>
+      </div>
+    `;
+
+    board.innerHTML = html;
+    const rollBtn = document.getElementById('roll-btn');
+    if (rollBtn) rollBtn.addEventListener('click', handleRollAction);
+    const boostBtn = document.getElementById('use-boost-btn');
+    if (boostBtn) boostBtn.addEventListener('click', () => {
+      cur.items.boost--; state.boostActive = true;
+      SFX.win(); toast('เปิดใช้บูสต์พลังงาน! ตานี้เดิน +2 ช่อง 🚀');
+      renderAll();
+    });
+    board.querySelectorAll('.tile').forEach(el => {
+      el.addEventListener('click', () => showTileInfo(TILES[Number(el.dataset.tileId)]));
+    });
+  }
+
+  // ---------------- MODALS ----------------
+  function openModal(html) {
+    if (state) state.challengeStartAt = Date.now();
+    const root = document.getElementById('modal-root');
+    root.innerHTML = `<div class="modal-card">${html}</div>`;
+    root.classList.remove('hidden');
+  }
+  function openBareModal(html) {
+    const root = document.getElementById('modal-root');
+    root.innerHTML = html;
+    root.classList.remove('hidden');
+  }
+  function closeModal() {
+    clearActiveTimer();
+    const root = document.getElementById('modal-root');
+    root.classList.add('hidden'); root.innerHTML = '';
+  }
+
+  function showTileInfo(tile) {
+    if (state.busy) return;
+    if (tile.type !== 'prop') {
+      openModal(`<div class="p-6 text-center space-y-3"><div class="text-4xl">${tile.icon}</div><h3 class="text-xl font-extrabold">${tile.name}</h3><p class="text-sm text-slate-600">${tile.desc}</p><button id="close-m" class="btn-primary px-6 py-2">ปิด</button></div>`);
+      document.getElementById('close-m').addEventListener('click', closeModal);
+      return;
+    }
+    const m = CH_META[tile.chapter];
+    const ownerIdx = state.owners[tile.id];
+    const owner = ownerIdx !== undefined ? state.players[ownerIdx] : null;
+    const h = state.houses[tile.id] || 0;
+    openModal(`
+      <div class="overflow-hidden rounded-2xl">
+        <div class="p-5 text-white" style="background:${m.color}"><div class="text-xs font-bold opacity-90">${m.label}</div><div class="text-2xl font-extrabold">${tile.icon} ${tile.name}</div></div>
+        <div class="p-5 space-y-3 text-sm">
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="p-3 rounded-xl bg-slate-50 border"><div class="text-xs text-slate-500">ราคาซื้อ</div><div class="font-extrabold text-lg">$${tile.price}</div></div>
+            <div class="p-3 rounded-xl bg-slate-50 border"><div class="text-xs text-slate-500">ค่าเช่าปัจจุบัน</div><div class="font-extrabold text-lg text-rose-600">$${getRent(tile)}</div></div>
+          </div>
+          <div class="text-center text-xs font-bold py-2 rounded-xl ${owner ? 'bg-amber-50 text-amber-800' : 'bg-emerald-50 text-emerald-800'}">
+            ${owner ? `เจ้าของ: ${owner.name} • บ้าน ${h}/3` : 'ที่ดินว่างพร้อมซื้อ!'}
+          </div>
+          <button id="close-m" class="btn-primary w-full py-2.5">ปิด</button>
+        </div>
+      </div>
+    `);
+    document.getElementById('close-m').addEventListener('click', closeModal);
+  }
+
+  function openShopModal() {
+    const p = state.players[state.turnIndex];
+    if (state.busy || p.isBot) return;
+    openModal(`
+      <div class="overflow-hidden rounded-2xl">
+        <div class="p-5 bg-gradient-to-r from-amber-500 to-orange-500 text-white flex items-center justify-between">
+          <div><div class="text-xs font-bold opacity-90">ร้านค้าพลังฟิสิกส์</div><div class="text-xl font-extrabold">🛒 เลือกซื้อไอเทม</div></div>
+          <div class="bg-white/20 px-3 py-1 rounded-full font-extrabold text-sm">$${p.cash}</div>
+        </div>
+        <div class="p-5 space-y-2.5">
+          ${SHOP_ITEMS.map(it => `
+            <div class="flex items-center justify-between p-3 rounded-xl border border-slate-200 bg-slate-50 gap-2">
+              <div class="flex items-center gap-2.5">
+                <span class="text-2xl">${it.icon}</span>
+                <div>
+                  <div class="font-extrabold text-sm">${it.name}</div>
+                  <div class="text-[11px] text-slate-500">${it.desc}</div>
+                </div>
+              </div>
+              <button data-item="${it.id}" class="buy-item-btn px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs whitespace-nowrap" ${p.cash < it.price ? 'disabled' : ''}>
+                $${it.price}
+              </button>
+            </div>
+          `).join('')}
+          <button id="shop-close" class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold text-sm text-slate-700 mt-2">ปิดร้าน</button>
+        </div>
+      </div>
+    `);
+    document.getElementById('shop-close').addEventListener('click', closeModal);
+    document.querySelectorAll('.buy-item-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const it = SHOP_ITEMS.find(x => x.id === btn.dataset.item);
+        if (!it || p.cash < it.price) return;
+        p.cash -= it.price; SFX.cash();
+        if (it.id === 'magnet') {
+          const opp = state.players[(p.idx + 1) % 2];
+          opp.cash -= 90; p.cash += 90;
+          addLog(`🧲 ${p.name} ใช้แม่เหล็กดูดเงินจาก ${opp.name} $90!`);
+          toast(`ดูดเงินสำเร็จ +$90!`);
+          closeModal(); renderAll(); return;
+        }
+        p.items[it.id]++;
+        addLog(`🛒 ${p.name} ซื้อ ${it.icon} ${it.name}`);
+        toast(`ซื้อ ${it.name} แล้ว!`);
+        closeModal(); renderAll();
+      });
+    });
+  }
+
+  // ---------------- 3D FLIP CARD MODAL ----------------
+  function openFlipCardModal(p, card) {
+    SFX.card();
+    const meta = CH_META[card.chapter];
+    const isGood = card.kind === 'good';
+
+    openBareModal(`
+      <div class="flex flex-col items-center gap-4">
+        <div id="flip-prompt" class="px-4 py-1.5 rounded-full bg-amber-400 text-slate-900 font-extrabold text-xs shadow animate-bounce">
+          👇 คลิกที่การ์ดเพื่อพลิกเปิด!
+        </div>
+
+        <div class="flip-scene">
+          <div id="the-flip-card" class="flip-card">
+            <!-- BACK FACE -->
+            <div class="flip-face flip-back">
+              <div class="text-xs font-bold tracking-widest text-amber-300 uppercase mb-3">Mystery Lab Card</div>
+              <div class="w-24 h-24 rounded-full bg-amber-400/20 border-2 border-amber-400 flex items-center justify-center text-5xl shadow-inner mb-4">🧪</div>
+              <div class="text-xl font-extrabold text-white">การ์ดทดลอง</div>
+              <div class="text-xs text-slate-300 mt-1">ฟิสิกส์ ม.2 • บท 4–6</div>
+              <div class="mt-6 px-4 py-1.5 rounded-full border border-amber-400/60 text-amber-300 text-xs font-bold">
+                แตะเพื่อพลิกการ์ด ↻
+              </div>
+            </div>
+
+            <!-- FRONT FACE -->
+            <div class="flip-face flip-front" style="border-color:${isGood ? '#10b981' : '#ef4444'}">
+              <div class="w-full">
+                <div class="inline-block px-3 py-1 rounded-full text-[11px] font-bold ${meta.bg} ${meta.text}">${meta.label}</div>
+              </div>
+              <div class="space-y-2">
+                <div class="text-6xl">${card.icon}</div>
+                <h3 class="text-xl font-extrabold text-slate-900">${card.title}</h3>
+                <p class="text-sm text-slate-600 leading-relaxed">${card.text}</p>
+              </div>
+              <button id="card-apply-btn" class="w-full py-3 rounded-xl font-extrabold text-sm text-white shadow ${isGood ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-rose-600 hover:bg-rose-700'}">
+                ดำเนินการตามการ์ด!
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `);
+
+    const flipEl = document.getElementById('the-flip-card');
+    const promptEl = document.getElementById('flip-prompt');
+    let flipped = false;
+
+    flipEl.addEventListener('click', () => {
+      if (flipped) return;
+      flipped = true;
+      SFX.flip();
+      flipEl.classList.add('is-flipped');
+      promptEl.textContent = isGood ? '🎉 โชคดีด้านฟิสิกส์!' : '😅 ระวังไว้!';
+      promptEl.classList.remove('animate-bounce');
+      if (isGood) boomConfetti();
+    });
+
+    document.getElementById('card-apply-btn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      closeModal();
+      addLog(`🃏 ${p.name} พลิกได้การ์ด: ${card.title}`);
+      applyChanceCard(p, card);
+    });
+  }
+
+  function applyChanceCard(p, card) {
+    if (card.cash) {
+      p.cash += card.cash;
+      if (card.cash > 0) SFX.cash(); else SFX.wrong();
+    }
+    if (card.steal) {
+      const opp = state.players[(p.idx + 1) % 2];
+      opp.cash -= card.steal; p.cash += card.steal;
+      SFX.cash(); toast(`ดูดเงินจาก ${opp.name} +$${card.steal}!`);
+    }
+    if (card.item) {
+      p.items[card.item]++;
+      SFX.win(); toast(`ได้รับไอเทม ${card.item === 'boost' ? 'บูสต์ +2' : 'น้ำมันหล่อลื่น'}!`);
+    }
+    renderAll();
+
+    if (card.goto !== undefined) {
+      if (card.goto === 0) {
+        const goCash = p.role === 'motion' ? 380 : 300;
+        p.pos = 0; p.cash += goCash; SFX.cash();
+        toast(`พุ่งไปจุดเริ่มต้น GO! +$${goCash}`);
+        addLog(`🏁 ${p.name} พุ่งตรงไปยัง GO รับ +$${goCash}`);
+        renderAll(); return setTimeout(endTurn, 600);
+      }
+      if (card.goto === 12) {
+        p.pos = 12; p.stuck = 1; SFX.wrong();
+        toast(`${p.name} ถูกส่งไปติดแรงเสียดทาน!`);
+        addLog(`🛑 ${p.name} ถูกดึงไปช่องติดแรงเสียดทาน`);
+        renderAll(); return setTimeout(endTurn, 650);
+      }
+    }
+
+    if (card.move && card.move !== 0) {
+      stepMove(p, card.move, () => handleLanding(p, TILES[p.pos]));
+    } else {
+      setTimeout(endTurn, 550);
+    }
+  }
+
+  // ---------------- TURN FLOW ----------------
+  function handleRollAction() {
+    if (state.busy) return;
+    if (net.active && state.turnIndex !== net.myIdx) return toast('⏳ รอเทิร์นของเพื่อนก่อนนะ!');
+    const p = state.players[state.turnIndex];
+    if (p.stuck > 0 && !p.isBot) return openFrictionEscapeModal(p);
+    rollAndMove(p);
+  }
+
+  function openFrictionEscapeModal(p) {
+    state.busy = true;
+    openModal(`
+      <div class="p-6 space-y-3 text-center">
+        <div class="text-4xl">🛑</div>
+        <h3 class="text-xl font-extrabold text-rose-700">ติดแรงเสียดทานสถิต!</h3>
+        <p class="text-sm text-slate-600">เลือกวิธีปลดล็อกเพื่อเดินต่อ</p>
+        <div class="space-y-2 text-sm">
+          <button id="esc-game" class="w-full p-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold">⚖️ เล่นมินิเกม/ตอบโจทย์หลุดออกฟรี</button>
+          ${p.items.oil > 0 ? `<button id="esc-oil" class="w-full p-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold">🛢️ ใช้น้ำมันลดแรงเสียดทาน (ฟรี!)</button>` : ''}
+          <button id="esc-pay" class="w-full p-3 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold" ${p.cash < 100 ? 'disabled' : ''}>💸 จ่าย $100 ออกทันที</button>
+          <button id="esc-skip" class="w-full p-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold">⏭️ พัก 1 ตา</button>
+        </div>
+      </div>
+    `);
+    document.getElementById('esc-game').addEventListener('click', () => {
+      launchChallenge({
+        chapter: 4, title: 'ปลดล็อกแรงเสียดทาน', subtitle: 'ผ่าน = ทอยเต๋าได้ทันที!',
+        onSuccess: () => { p.stuck = 0; addLog(`${p.name} หลุดจากแรงเสียดทานแล้ว!`); state.busy = false; renderAll(); rollAndMove(p); },
+        onFail: () => { p.stuck = 0; addLog(`${p.name} พลาด พัก 1 ตา`); endTurn(); }
+      });
+    });
+    const oilBtn = document.getElementById('esc-oil');
+    if (oilBtn) oilBtn.addEventListener('click', () => {
+      p.items.oil--; p.stuck = 0; SFX.win();
+      addLog(`🛢️ ${p.name} ใช้น้ำมันลดแรงเสียดทานหลุดออกทันที!`);
+      closeModal(); state.busy = false; renderAll(); rollAndMove(p);
+    });
+    document.getElementById('esc-pay').addEventListener('click', () => {
+      p.cash -= 100; p.stuck = 0; SFX.cash();
+      addLog(`${p.name} จ่าย $100 ปลดล็อกแรงเสียดทาน`);
+      closeModal(); state.busy = false; renderAll(); rollAndMove(p);
+    });
+    document.getElementById('esc-skip').addEventListener('click', () => {
+      p.stuck = 0; addLog(`${p.name} พัก 1 ตา`); closeModal(); endTurn();
+    });
+  }
+
+  function rollAndMove(p) {
+    state.busy = true; renderAll(); SFX.dice();
+    const el = document.getElementById('dice-el');
+    if (el) el.classList.add('rolling');
+
+    const baseRoll = Math.floor(Math.random() * 6) + 1;
+    const iceBonus = (state.globalEvent && state.globalEvent.id === 'ice') ? 2 : 0;
+    const bonus = (state.boostActive ? 2 : 0) + iceBonus;
+    state.boostActive = false;
+
+    let ticks = 0;
+    const anim = setInterval(() => {
+      ticks++;
+      const d = document.getElementById('dice-el');
+      if (d) d.innerHTML = dicePips(Math.floor(Math.random() * 6) + 1);
+      if (ticks >= 7) {
+        clearInterval(anim);
+        state.lastDice = baseRoll;
+        const fd = document.getElementById('dice-el');
+        if (fd) { fd.classList.remove('rolling'); fd.innerHTML = dicePips(baseRoll); }
+        const totalSteps = baseRoll + bonus;
+        toast(`${p.name} ทอยได้ ${baseRoll}${bonus ? ` + บูสต์ 2 = ${totalSteps}` : ''} แต้ม!`);
+        addLog(`🎲 ${p.name} ทอยได้ ${totalSteps} แต้ม`);
+        stepMove(p, totalSteps, () => handleLanding(p, TILES[p.pos]));
+      }
+    }, 60);
+  }
+
+  function stepMove(p, steps, done) {
+    const dir = steps >= 0 ? 1 : -1;
+    let rem = Math.abs(steps);
+    const t = setInterval(() => {
+      p.pos = (p.pos + dir + TILES.length) % TILES.length;
+      SFX.step();
+      if (dir > 0 && p.pos === 0) {
+        const goBonus = (state.globalEvent && state.globalEvent.id === 'magnetic_storm') ? 100 : 0;
+        const goCash = (p.role === 'motion' ? 380 : 300) + goBonus;
+        p.cash += goCash; SFX.cash(); spawnMoneyPopup(`+${goCash}`, true);
+        toast(`${p.name} ผ่าน GO! +$${goCash}`);
+        addLog(`🏁 ${p.name} ผ่าน GO รับ +$${goCash}`);
+      }
+      renderBoard(); renderPlayers();
+      if (--rem <= 0) { clearInterval(t); setTimeout(done, 240); }
+    }, 185);
+  }
+
+  // ---------------- LANDING ----------------
+  function handleLanding(p, tile) {
+    const opp = state.players.find(x => x.idx !== p.idx);
+    if (opp && opp.pos === p.pos && tile.id !== 0 && !p.isBot && Math.random() < 0.8) {
+      return openDuelModal(p, opp, () => continueLanding(p, tile));
+    }
+    return continueLanding(p, tile);
+  }
+  function continueLanding(p, tile) {
+    if (tile.type === 'go') {
+      p.cash += 100; SFX.cash(); addLog(`${p.name} หยุดตรง GO รับเพิ่ม +$100`);
+      return setTimeout(endTurn, 550);
+    }
+    if (tile.type === 'friction') {
+      p.stuck = 1; SFX.wrong(); addLog(`🛑 ${p.name} ติดแรงเสียดทาน!`);
+      toast(`${p.name} ติดแรงเสียดทาน!`);
+      return setTimeout(endTurn, 650);
+    }
+    if (tile.type === 'chance') {
+      const card = drawChanceCard();
+      if (p.isBot) {
+        addLog(`🃏 ${p.name} สุ่มได้การ์ด: ${card.title}`);
+        return applyChanceCard(p, card);
+      }
+      return openFlipCardModal(p, card);
+    }
+
+    const ownerIdx = state.owners[tile.id];
+    if (ownerIdx === undefined) return p.isBot ? botUnowned(p, tile) : openUnownedModal(p, tile);
+    if (ownerIdx === p.idx) {
+      if ((state.houses[tile.id] || 0) >= 3) return setTimeout(endTurn, 450);
+      return p.isBot ? botUpgrade(p, tile) : openUpgradeModal(p, tile);
+    }
+    const owner = state.players[ownerIdx];
+    const rent = getRent(tile);
+    return p.isBot ? botRent(p, owner, tile, rent) : openRentModal(p, owner, tile, rent);
+  }
+
+  function openUnownedModal(p, tile) {
+    const m = CH_META[tile.chapter];
+    const price = getBuyPrice(p, tile);
+    const can = p.cash >= price;
+    openModal(`
+      <div class="overflow-hidden rounded-2xl">
+        <div class="p-5 text-white" style="background:${m.color}">
+          <div class="text-xs font-bold opacity-90">${m.label} • ที่ดินว่าง</div>
+          <div class="text-2xl font-extrabold">${tile.icon} ${tile.name}</div>
+        </div>
+        <div class="p-5 space-y-4">
+          <div class="grid grid-cols-2 gap-2.5 text-sm">
+            <div class="p-3 rounded-xl bg-slate-50 border"><div class="text-xs text-slate-500">ราคาซื้อ ${price < tile.price ? '(ลดสายแรง!)' : ''}</div><div class="font-extrabold text-xl">$${price}</div></div>
+            <div class="p-3 rounded-xl bg-slate-50 border"><div class="text-xs text-slate-500">ค่าเช่า</div><div class="font-extrabold text-xl text-emerald-700">$${tile.rent}</div></div>
+          </div>
+          <p class="text-xs text-slate-600">ผ่านภารกิจ/มินิเกม <b>${m.label}</b> เพื่อปลดล็อกสิทธิ์ซื้อที่ดิน (+โบนัสคอมโบถ้าตอบถูกต่อเนื่อง!)</p>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="buy-btn" class="btn-primary py-3 text-sm" ${!can ? 'disabled' : ''}>${can ? 'รับคำท้าเพื่อซื้อ' : 'เงินไม่พอ'}</button>
+            <button id="skip-btn" class="rounded-xl bg-slate-100 hover:bg-slate-200 font-bold text-sm text-slate-700 py-3">ผ่าน</button>
+          </div>
+        </div>
+      </div>
+    `);
+    document.getElementById('buy-btn').addEventListener('click', () => {
+      launchChallenge({
+        chapter: tile.chapter, title: `ปลดล็อกสิทธิ์ซื้อ ${tile.name}`, subtitle: `ผ่าน = ซื้อ $${price} (+โบนัสวิทย์)`,
+        onSuccess: () => {
+          const bonus = rewardStreak(p);
+          p.cash = p.cash - price + bonus;
+          state.owners[tile.id] = p.idx; state.houses[tile.id] = 0;
+          SFX.cash();
+          const c = getZoneCount(p.idx, tile.chapter);
+          if (c === 6 || c === 3) { boomConfetti(); toast(`โบนัสโซน ${m.label} ×${c>=6?2:1.5}!`); }
+          else toast(`ซื้อ ${tile.name} สำเร็จ! (+$${bonus})`);
+          addLog(`✅ ${p.name} ซื้อ ${tile.name} ($${price})`);
+          endTurn();
+        },
+        onFail: () => { p.streak = 0; p.cash -= 60; addLog(`❌ ${p.name} พลาดที่ ${tile.name} (-$60)`); endTurn(); }
+      });
+    });
+    document.getElementById('skip-btn').addEventListener('click', () => { closeModal(); endTurn(); });
+  }
+
+  function openUpgradeModal(p, tile) {
+    const m = CH_META[tile.chapter];
+    const h = state.houses[tile.id] || 0;
+    const cost = getUpgradePrice(p, tile);
+    const can = p.cash >= cost;
+    openModal(`
+      <div class="overflow-hidden rounded-2xl">
+        <div class="p-5 text-white" style="background:${m.color}">
+          <div class="text-xs font-bold opacity-90">${m.label} • อัปเกรดบ้าน</div>
+          <div class="text-2xl font-extrabold">${tile.icon} ${tile.name}</div>
+        </div>
+        <div class="p-5 space-y-4 text-sm">
+          <div>ระดับบ้าน: <b>${h}/3 ${'🏠'.repeat(h)}</b> → <b>${h+1}/3</b> (ค่าสร้าง $${cost}${cost < tile.upgrade ? ' ลดสายพลังงาน!' : ''})</div>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="upg-go" class="btn-primary py-3" ${!can ? 'disabled' : ''}>${can ? 'ผ่านภารกิจสร้างบ้าน' : 'เงินไม่พอ'}</button>
+            <button id="upg-no" class="rounded-xl bg-slate-100 hover:bg-slate-200 font-bold text-slate-700 py-3">ข้าม</button>
+          </div>
+        </div>
+      </div>
+    `);
+    document.getElementById('upg-go').addEventListener('click', () => {
+      launchChallenge({
+        chapter: tile.chapter, title: `อัปเกรดบ้านที่ ${tile.name}`, subtitle: `ผ่าน = สร้างบ้านระดับ ${h + 1}!`,
+        onSuccess: () => {
+          const bonus = rewardStreak(p);
+          p.cash = p.cash - cost + bonus;
+          state.houses[tile.id] = h + 1;
+          SFX.cash(); boomConfetti();
+          addLog(`🏠 ${p.name} อัปเกรด ${tile.name} เป็น Lv.${h + 1}! (+$${bonus})`);
+          toast(`สร้างบ้านสำเร็จ!`);
+          endTurn();
+        },
+        onFail: () => { p.streak = 0; p.cash -= 30; addLog(`❌ ${p.name} สร้างบ้านพลาด (-$30)`); endTurn(); }
+      });
+    });
+    document.getElementById('upg-no').addEventListener('click', () => { closeModal(); endTurn(); });
+  }
+
+  function openRentModal(p, owner, tile, rent) {
+    const half = Math.round(rent * 0.5);
+    const h = state.houses[tile.id] || 0;
+    const buyoutPrice = Math.round(tile.price * 1.6);
+    const canBuyout = h === 0 && p.cash >= buyoutPrice;
+
+    openModal(`
+      <div class="overflow-hidden rounded-2xl">
+        <div class="p-5 bg-rose-600 text-white">
+          <div class="text-xs font-bold opacity-90">ตกที่ดินของ ${owner.name}</div>
+          <div class="text-2xl font-extrabold">${tile.icon} ${tile.name}</div>
+        </div>
+        <div class="p-5 space-y-3 text-center">
+          <div class="text-4xl font-extrabold text-rose-600">$${rent}</div>
+          <div class="space-y-2 text-sm">
+            <button id="r-game" class="btn-primary w-full py-2.5">🧠 เล่นภารกิจลดค่าเช่า 50% (จ่าย $${half})</button>
+            ${p.items.shield > 0 ? `<button id="r-shield" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold">🎫 ใช้บัตรลดค่าเช่า 50% ฟรี ($${half})</button>` : ''}
+            ${canBuyout ? `<button id="r-buyout" class="w-full py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold">⚔️ เทคโอเวอร์ยึดที่ดิน! (ผ่านโจทย์จ่าย $${buyoutPrice})</button>` : ''}
+            <button id="r-pay" class="w-full py-2.5 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-800 font-bold">จ่ายเต็ม $${rent}</button>
+          </div>
+        </div>
+      </div>
+    `);
+    document.getElementById('r-game').addEventListener('click', () => {
+      launchChallenge({
+        chapter: tile.chapter, title: `ต่อรองค่าเช่า ${tile.name}`, subtitle: `ผ่าน = จ่าย $${half} | พลาด = จ่าย $${rent + 30}`,
+        onSuccess: () => { rewardStreak(p); p.cash -= half; owner.cash += half; SFX.cash(); addLog(`🛡️ ${p.name} ลดค่าเช่าสำเร็จ จ่ายแค่ $${half}`); endTurn(); },
+        onFail: () => { p.streak = 0; p.cash -= (rent + 30); owner.cash += rent; addLog(`💸 ${p.name} ต่อรองพลาด จ่ายเต็ม $${rent} (+ปรับ $30)`); endTurn(); }
+      });
+    });
+    const shBtn = document.getElementById('r-shield');
+    if (shBtn) shBtn.addEventListener('click', () => { p.items.shield--; p.cash -= half; owner.cash += half; SFX.cash(); addLog(`🎫 ${p.name} ใช้บัตรลดค่าเช่า จ่าย $${half}`); closeModal(); endTurn(); });
+    const boBtn = document.getElementById('r-buyout');
+    if (boBtn) boBtn.addEventListener('click', () => {
+      launchChallenge({
+        chapter: tile.chapter, title: `เทคโอเวอร์ยึด ${tile.name}!`, subtitle: `ผ่าน = ยึดที่ดินจาก ${owner.name} ($${buyoutPrice})`,
+        onSuccess: () => {
+          rewardStreak(p); p.cash -= buyoutPrice; owner.cash += buyoutPrice;
+          state.owners[tile.id] = p.idx; SFX.fanfare(); boomConfetti();
+          addLog(`⚔️ ${p.name} เทคโอเวอร์ยึด ${tile.name} จาก ${owner.name} สำเร็จ!`);
+          toast(`ยึดที่ดินสำเร็จ!!`); endTurn();
+        },
+        onFail: () => { p.streak = 0; p.cash -= rent; owner.cash += rent; addLog(`❌ ${p.name} เทคโอเวอร์พลาด! จ่ายค่าเช่า $${rent}`); endTurn(); }
+      });
+    });
+    document.getElementById('r-pay').addEventListener('click', () => { p.cash -= rent; owner.cash += rent; SFX.cash(); addLog(`💸 ${p.name} จ่ายค่าเช่า $${rent} ให้ ${owner.name}`); closeModal(); endTurn(); });
+  }
+
+  function rewardStreak(p) {
+    p.streak++;
+    p.maxStreak = Math.max(p.maxStreak || 0, p.streak);
+    const streakBonus = p.streak >= 2 ? Math.min(30 * p.streak, 120) : 40;
+    const elapsed = state.challengeStartAt ? (Date.now() - state.challengeStartAt) : 99999;
+    const speedBonus = (!p.isBot && elapsed <= 6000) ? 40 : 0;
+    const total = streakBonus + speedBonus;
+    if (speedBonus > 0) toast(`⚡ ตอบไว! +$40 ${p.streak >= 2 ? `• 🔥 Combo ×${p.streak}` : ''}`);
+    else if (p.streak >= 2) toast(`🔥 Combo ×${p.streak}! โบนัส +$${streakBonus}`);
+    spawnMoneyPopup(`+$${total}`, true);
+    return total;
+  }
+
+  // ---------------- CHALLENGE DISPATCHER ----------------
+  function launchChallenge(cfg) {
+    const r = Math.random();
+    if (r < 0.85) {
+      if (cfg.chapter === 4) {
+        const pool = [runTugOfWarMiniGame, runSubmarineMiniGame, runFrictionSwitchMiniGame, runLeverMiniGame, runFieldMiniGame];
+        return pool[Math.floor(Math.random() * pool.length)](cfg);
+      }
+      if (cfg.chapter === 5) {
+        const pool = [runSortMiniGame, runGridPathMiniGame, runSpeedTestMiniGame];
+        return pool[Math.floor(Math.random() * pool.length)](cfg);
+      }
+      if (cfg.chapter === 6) {
+        const pool = [runWorkCheckMiniGame, runMachineMatchMiniGame, runPendulumMiniGame];
+        return pool[Math.floor(Math.random() * pool.length)](cfg);
+      }
+    }
+    return runQuizModal(cfg);
+  }
+
+  // ======== STAGE 1: FORCE ARENA (CH. 4) ========
+  function runTugOfWarMiniGame({ title, subtitle, onSuccess, onFail }) {
+    const cases = [
+      { left: 30, right: 20, ansNet: '10 N ซ้าย', ansMove: 'left', opts: ['10 N ซ้าย', '10 N ขวา', '50 N ซ้าย', '0 N (สมดุล)'] },
+      { left: 15, right: 35, ansNet: '20 N ขวา', ansMove: 'right', opts: ['20 N ขวา', '20 N ซ้าย', '50 N ขวา', '0 N (สมดุล)'] },
+      { left: 25, right: 25, ansNet: '0 N (สมดุล)', ansMove: 'still', opts: ['0 N (สมดุล)', '50 N ขวา', '25 N ซ้าย', '25 N ขวา'] },
+      { left: 5, right: 12, ansNet: '7 N ขวา', ansMove: 'right', opts: ['7 N ขวา', '7 N ซ้าย', '17 N ขวา', '0 N (สมดุล)'] }
+    ];
+    const c = cases[Math.floor(Math.random() * cases.length)];
+    const shuffled = [...c.opts].sort(() => Math.random() - 0.5);
+    let selNet = null, selMove = null, done = false;
+
+    openModal(`
+      <div class="overflow-hidden rounded-2xl">
+        <div class="p-4 bg-sky-600 text-white">
+          <div class="text-xs font-bold opacity-90">💪 Force Arena • ชักเย่อหาแรงลัพธ์ (4.1)</div>
+          <div class="text-lg font-extrabold">${title}</div>
+          <div class="text-xs opacity-90">${subtitle}</div>
+        </div>
+        <div class="p-4 sm:p-5 space-y-4">
+          <div class="bg-sky-50 border border-sky-200 rounded-2xl p-4 flex items-center justify-center gap-3">
+            <div class="text-right">
+              <div class="text-sm font-extrabold text-sky-700">${c.left} N</div>
+              <div class="text-lg leading-none font-extrabold text-sky-600">⬅️</div>
+            </div>
+            <div id="tow-box" class="w-16 h-16 rounded-xl bg-amber-400 border-4 border-slate-800 flex items-center justify-center font-extrabold text-slate-900 text-sm shadow transition-transform duration-300">กล่อง</div>
+            <div class="text-left">
+              <div class="text-sm font-extrabold text-rose-700">${c.right} N</div>
+              <div class="text-lg leading-none font-extrabold text-rose-600">➡️</div>
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="text-xs font-extrabold text-slate-700">1) เลือกขนาดและทิศทางของแรงลัพธ์ (F_net)</div>
+            <div class="grid grid-cols-2 gap-2">
+              ${shuffled.map(o => `<button type="button" data-net="${o}" class="tow-net-btn px-3 py-2 rounded-xl border-2 border-slate-200 bg-white text-xs font-bold text-slate-700 hover:border-sky-400">${o}</button>`).join('')}
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="text-xs font-extrabold text-slate-700">2) วัตถุจะเคลื่อนที่อย่างไร (เริ่มจากอยู่นิ่ง)?</div>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" data-move="left" class="tow-move-btn px-2 py-2 rounded-xl border-2 border-slate-200 bg-white text-xs font-bold text-slate-700">⬅️ ไปซ้าย</button>
+              <button type="button" data-move="still" class="tow-move-btn px-2 py-2 rounded-xl border-2 border-slate-200 bg-white text-xs font-bold text-slate-700">⏹️ หยุดนิ่ง</button>
+              <button type="button" data-move="right" class="tow-move-btn px-2 py-2 rounded-xl border-2 border-slate-200 bg-white text-xs font-bold text-slate-700">➡️ ไปขวา</button>
+            </div>
+          </div>
+
+          <button id="tow-submit" class="btn-primary w-full py-2.5 text-sm" disabled>ตรวจคำตอบ!</button>
+          <div id="tow-fb" class="hidden space-y-2"></div>
+        </div>
+      </div>
+    `);
+
+    const sub = document.getElementById('tow-submit');
+    const syncBtn = () => { sub.disabled = !(selNet && selMove); };
+
+    document.querySelectorAll('.tow-net-btn').forEach(b => b.addEventListener('click', () => {
+      if (done) return;
+      selNet = b.dataset.net;
+      document.querySelectorAll('.tow-net-btn').forEach(x => x.className = `tow-net-btn px-3 py-2 rounded-xl border-2 text-xs font-bold ${x.dataset.net === selNet ? 'border-sky-600 bg-sky-50 text-sky-900' : 'border-slate-200 bg-white text-slate-700'}`);
+      syncBtn();
+    }));
+    document.querySelectorAll('.tow-move-btn').forEach(b => b.addEventListener('click', () => {
+      if (done) return;
+      selMove = b.dataset.move;
+      document.querySelectorAll('.tow-move-btn').forEach(x => x.className = `tow-move-btn px-2 py-2 rounded-xl border-2 text-xs font-bold ${x.dataset.move === selMove ? 'border-sky-600 bg-sky-50 text-sky-900' : 'border-slate-200 bg-white text-slate-700'}`);
+      syncBtn();
+    }));
+
+    sub.addEventListener('click', () => {
+      if (done) return; done = true;
+      const ok = selNet === c.ansNet && selMove === c.ansMove;
+      state.stats[4][ok ? 'c' : 'w']++;
+      const box = document.getElementById('tow-box');
+      if (c.ansMove === 'left') box.style.transform = 'translateX(-18px)';
+      else if (c.ansMove === 'right') box.style.transform = 'translateX(18px)';
+      if (ok) SFX.win(); else SFX.wrong();
+      sub.classList.add('hidden');
+      const moveLabel = c.ansMove === 'still' ? 'หยุดนิ่ง (แรงสมดุล)' : c.ansMove === 'left' ? 'เคลื่อนที่ไปทางซ้าย' : 'เคลื่อนที่ไปทางขวา';
+      const fb = document.getElementById('tow-fb'); fb.classList.remove('hidden');
+      fb.innerHTML = `<div class="p-3 rounded-xl text-xs font-bold ${ok ? 'bg-emerald-100 text-emerald-900' : 'bg-rose-100 text-rose-900'}">${ok ? '🎉 แม่นมาก!' : '😅 ยังไม่ถูก!'} เฉลย: F_net = <b>${c.ansNet}</b> → วัตถุ <b>${moveLabel}</b></div><button id="tow-cont" class="btn-primary w-full py-2.5">ดำเนินการต่อ</button>`;
+      document.getElementById('tow-cont').addEventListener('click', () => { closeModal(); ok ? onSuccess() : onFail(); });
+    });
+  }
+
+  function runSubmarineMiniGame({ title, subtitle, onSuccess, onFail }) {
+    const scenarios = [
+      { air: 10, water: 6, fbAns: 4, stateAns: 'sink', rhoObj: '2.5 g/cm³', rhoLiq: '1.0 g/cm³', label: 'ก้อนเหล็กในน้ำจืด' },
+      { air: 8, water: 8, fbAns: 0, stateAns: 'float', rhoObj: '0.6 g/cm³', rhoLiq: '1.0 g/cm³', label: 'แท่งไม้ในน้ำจืด' },
+      { air: 12, water: 9, fbAns: 3, stateAns: 'sink', rhoObj: '1.5 g/cm³', rhoLiq: '1.0 g/cm³', label: 'หินในน้ำจืด' },
+      { air: 15, water: 10, fbAns: 5, stateAns: 'float', rhoObj: '0.9 g/cm³', rhoLiq: '1.03 g/cm³', label: 'เรือดำน้ำไล่น้ำออกจากถังอับเฉา' }
+    ];
+    const s = scenarios[Math.floor(Math.random() * scenarios.length)];
+    const askBuoy = Math.random() < 0.5 && s.fbAns > 0;
+    const fbOpts = [s.fbAns, s.fbAns + 2, Math.max(1, s.fbAns - 1), s.air + s.water].filter((v, i, a) => a.indexOf(v) === i).slice(0, 4).sort((a, b) => a - b);
+    let done = false;
+
+    openModal(`
+      <div class="overflow-hidden rounded-2xl">
+        <div class="p-4 bg-cyan-700 text-white">
+          <div class="text-xs font-bold opacity-90">🤿 Force Arena • กัปตันเรือดำน้ำ & แรงพยุง (4.2)</div>
+          <div class="text-lg font-extrabold">${title}</div>
+          <div class="text-xs opacity-90">${subtitle}</div>
+        </div>
+        <div class="p-4 sm:p-5 space-y-4">
+          <div class="bg-gradient-to-b from-sky-100 to-cyan-200 border border-cyan-300 rounded-2xl p-4 text-center space-y-2">
+            <div class="text-2xl">🤿⚓</div>
+            <div class="text-xs font-extrabold text-cyan-950">${s.label}</div>
+            ${askBuoy
+              ? `<div class="flex justify-center gap-3 text-xs font-bold">
+                  <span class="bg-white/90 px-3 py-1 rounded-full border border-cyan-300">ชั่งในอากาศ: <b>${s.air} N</b></span>
+                  <span class="bg-white/90 px-3 py-1 rounded-full border border-cyan-300">ชั่งในน้ำ: <b>${s.water} N</b></span>
+                 </div>`
+              : `<div class="flex justify-center gap-3 text-xs font-bold">
+                  <span class="bg-white/90 px-3 py-1 rounded-full border border-cyan-300">ρ วัตถุ: <b>${s.rhoObj}</b></span>
+                  <span class="bg-white/90 px-3 py-1 rounded-full border border-cyan-300">ρ ของเหลว: <b>${s.rhoLiq}</b></span>
+                 </div>`
+            }
+          </div>
+
+          <div class="text-sm font-bold text-center text-slate-800">
+            ${askBuoy ? 'แรงพยุง (Buoyant force = น้ำหนักจริง − น้ำหนักที่ชั่งได้ในน้ำ) เท่ากับเท่าไร?' : 'ตามหลักอาร์คิมีดิส วัตถุนี้จะจมหรือลอย?'}
+          </div>
+
+          ${askBuoy
+            ? `<div class="grid grid-cols-2 gap-2">
+                ${fbOpts.map(v => `<button type="button" data-ans="${v}" class="sub-opt py-2.5 rounded-xl border-2 border-slate-200 bg-white hover:border-cyan-500 font-extrabold text-sm text-slate-800">${v} N</button>`).join('')}
+               </div>`
+            : `<div class="grid grid-cols-2 gap-2.5">
+                <button type="button" data-ans="float" class="sub-opt py-3 rounded-xl border-2 border-sky-300 bg-sky-50 hover:bg-sky-100 font-extrabold text-sm text-sky-900">⬆️ ลอย (Float)</button>
+                <button type="button" data-ans="sink" class="sub-opt py-3 rounded-xl border-2 border-slate-300 bg-slate-100 hover:bg-slate-200 font-extrabold text-sm text-slate-900">⬇️ จม (Sink)</button>
+               </div>`
+          }
+          <div id="sub-fb" class="hidden space-y-2"></div>
+        </div>
+      </div>
+    `);
+
+    document.querySelectorAll('.sub-opt').forEach(btn => btn.addEventListener('click', () => {
+      if (done) return; done = true;
+      const val = btn.dataset.ans;
+      const ok = askBuoy ? Number(val) === s.fbAns : val === s.stateAns;
+      state.stats[4][ok ? 'c' : 'w']++;
+      if (ok) SFX.win(); else SFX.wrong();
+      const fb = document.getElementById('sub-fb'); fb.classList.remove('hidden');
+      fb.innerHTML = `<div class="p-3 rounded-xl text-xs font-bold ${ok ? 'bg-emerald-100 text-emerald-900' : 'bg-rose-100 text-rose-900'}">${ok ? '🎉 ถูกต้อง!' : '😅 ผิดไปนิด!'} ${askBuoy ? `แรงพยุง = ${s.air} − ${s.water} = <b>${s.fbAns} N</b>` : `ρ_วัตถุ (${s.rhoObj}) ${s.stateAns === 'sink' ? '>' : '<'} ρ_ของเหลว (${s.rhoLiq}) → จึง <b>${s.stateAns === 'sink' ? 'จม' : 'ลอย'}</b>`}</div><button id="sub-cont" class="btn-primary w-full py-2.5">ดำเนินการต่อ</button>`;
+      document.getElementById('sub-cont').addEventListener('click', () => { closeModal(); ok ? onSuccess() : onFail(); });
+    }));
+  }
+
+  function runFrictionSwitchMiniGame({ title, subtitle, onSuccess, onFail }) {
+    const items = [
+      { text: 'ออกแรงดันตู้หนักๆ แต่ตู้ยังไม่ขยับเลย', ans: 'static', explain: 'วัตถุยังไม่เคลื่อนที่ จึงเป็นแรงเสียดทานสถิต (Static friction)' },
+      { text: 'ลากกล่องไม้ไถลไปตามพื้นอย่างต่อเนื่อง', ans: 'kinetic', explain: 'วัตถุกำลังเคลื่อนที่ จึงเป็นแรงเสียดทานจลน์ (Kinetic friction)' },
+      { text: 'กล่องวางนิ่งอยู่บนพื้นเอียงโดยไม่ไถลลงมา', ans: 'static', explain: 'แรงเสียดทานสถิตช่วยยึดไม่ให้วัตถุไถล' },
+      { text: 'ล้อสเกตบอร์ดกำลังกลิ้งไปบนพื้นถนน', ans: 'kinetic', explain: 'มีการเคลื่อนที่ระหว่างผิวสัมผัส จึงเป็นแรงเสียดทานจลน์' }
+    ];
+    const it = items[Math.floor(Math.random() * items.length)];
+    let done = false;
+
+    openModal(`
+      <div class="overflow-hidden rounded-2xl">
+        <div class="p-4 bg-sky-700 text-white">
+          <div class="text-xs font-bold opacity-90">🛑 Force Arena • แยกแรงเสียดทาน (4.3)</div>
+          <div class="text-lg font-extrabold">${title}</div>
+          <div class="text-xs opacity-90">${subtitle}</div>
+        </div>
+        <div class="p-5 space-y-4 text-center">
+          <div class="p-4 rounded-2xl bg-sky-50 border border-sky-200 text-base font-extrabold text-slate-900">${it.text}</div>
+          <div class="text-xs text-slate-500 font-semibold">สถานการณ์นี้เกิดแรงเสียดทานแบบไหน?</div>
+          <div class="grid grid-cols-2 gap-3">
+            <button type="button" data-f="static" class="fr-btn py-3.5 rounded-2xl border-2 border-amber-300 bg-amber-50 hover:bg-amber-100 font-extrabold text-amber-900 text-sm">🛑 สถิต (Static)</button>
+            <button type="button" data-f="kinetic" class="fr-btn py-3.5 rounded-2xl border-2 border-emerald-300 bg-emerald-50 hover:bg-emerald-100 font-extrabold text-emerald-900 text-sm">💨 จลน์ (Kinetic)</button>
+          </div>
+          <div id="fr-fb" class="hidden space-y-2"></div>
+        </div>
+      </div>
+    `);
+    document.querySelectorAll('.fr-btn').forEach(btn => btn.addEventListener('click', () => {
+      if (done) return; done = true;
+      const ok = btn.dataset.f === it.ans;
+      state.stats[4][ok ? 'c' : 'w']++;
+      if (ok) SFX.win(); else SFX.wrong();
+      const fb = document.getElementById('fr-fb'); fb.classList.remove('hidden');
+      fb.innerHTML = `<div class="p-3 rounded-xl text-xs font-bold ${ok ? 'bg-emerald-100 text-emerald-900' : 'bg-rose-100 text-rose-900'}">${ok ? '🎉 เยี่ยมมาก!' : '😅 ยังไม่ใช่!'} ${it.explain}</div><button id="fr-cont" class="btn-primary w-full py-2.5">ดำเนินการต่อ</button>`;
+      document.getElementById('fr-cont').addEventListener('click', () => { closeModal(); ok ? onSuccess() : onFail(); });
+    }));
+  }
+
+  // ======== STAGE 2: VECTOR RUSH (CH. 5) ========
+  function runGridPathMiniGame({ title, subtitle, onSuccess, onFail }) {
+    const routes = [
+      { desc: 'เดินไปตะวันออก 4 m แล้วขึ้นเหนือ 3 m', dist: 7, disp: 5, svgPath: 'M 40 120 L 160 120 L 160 30', sx: 40, sy: 120, ex: 160, ey: 30, lbl1: '4 m', l1x: 100, l1y: 138, lbl2: '3 m', l2x: 180, l2y: 75 },
+      { desc: 'เดินไปตะวันออก 5 m แล้วเดินย้อนกลับตะวันตก 5 m', dist: 10, disp: 0, svgPath: 'M 50 75 L 210 75 L 55 85', sx: 50, sy: 75, ex: 50, ey: 85, lbl1: 'ไป 5 m →', l1x: 130, l1y: 65, lbl2: '← กลับ 5 m', l2x: 130, l2y: 104 },
+      { desc: 'เดินไปตะวันออก 6 m แล้วย้อนกลับตะวันตก 2 m', dist: 8, disp: 4, svgPath: 'M 40 75 L 220 75 L 160 88', sx: 40, sy: 75, ex: 160, ey: 88, lbl1: 'ไป 6 m →', l1x: 130, l1y: 64, lbl2: '← กลับ 2 m', l2x: 192, l2y: 106 }
+    ];
+    const r = routes[Math.floor(Math.random() * routes.length)];
+    const ansPair = `ระยะทาง ${r.dist} m | การกระจัด ${r.disp} m`;
+    const distractors = [
+      `ระยะทาง ${r.disp} m | การกระจัด ${r.dist} m`,
+      `ระยะทาง ${r.dist} m | การกระจัด ${r.dist} m`,
+      `ระยะทาง ${r.dist + 2} m | การกระจัด ${Math.max(0, r.disp - 1)} m`
+    ];
+    const opts = [ansPair, ...distractors.filter(d => d !== ansPair)].slice(0, 4).sort(() => Math.random() - 0.5);
+    let done = false;
+
+    openModal(`
+      <div class="overflow-hidden rounded-2xl">
+        <div class="p-4 bg-emerald-600 text-white">
+          <div class="text-xs font-bold opacity-90">🗺️ Vector Rush • เขาวงกตระยะทาง–การกระจัด (5.2)</div>
+          <div class="text-lg font-extrabold">${title}</div>
+          <div class="text-xs opacity-90">${subtitle}</div>
+        </div>
+        <div class="p-4 sm:p-5 space-y-3.5">
+          <div class="text-xs font-extrabold text-center text-slate-800">${r.desc}</div>
+          <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-2 flex justify-center">
+            <svg viewBox="0 0 260 155" class="w-full max-w-xs h-36">
+              <defs>
+                <pattern id="gpat" width="30" height="30" patternUnits="userSpaceOnUse">
+                  <path d="M 30 0 L 0 0 0 30" fill="none" stroke="#d1fae5" stroke-width="1"/>
+                </pattern>
+              </defs>
+              <rect width="260" height="155" fill="url(#gpat)"/>
+              <path d="${r.svgPath}" fill="none" stroke="#059669" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+              <line x1="${r.sx}" y1="${r.sy}" x2="${r.ex}" y2="${r.ey}" stroke="#e11d48" stroke-width="2.5" stroke-dasharray="5 4"/>
+              <circle cx="${r.sx}" cy="${r.sy}" r="8" fill="#0284c7"/><text x="${r.sx}" y="${r.sy+3.5}" text-anchor="middle" font-size="9" font-weight="800" fill="#fff">S</text>
+              <circle cx="${r.ex}" cy="${r.ey}" r="8" fill="#e11d48"/><text x="${r.ex}" y="${r.ey+3.5}" text-anchor="middle" font-size="9" font-weight="800" fill="#fff">E</text>
+              <text x="${r.l1x}" y="${r.l1y}" text-anchor="middle" font-size="11" font-weight="800" fill="#065f46">${r.lbl1}</text>
+              <text x="${r.l2x}" y="${r.l2y}" text-anchor="middle" font-size="11" font-weight="800" fill="#065f46">${r.lbl2}</text>
+            </svg>
+          </div>
+          <div class="text-[11px] text-center text-slate-500">เส้นทึบเขียว = เส้นทางจริง | เส้นประแดง = การกระจัด (S → E)</div>
+          <div class="space-y-2">
+            ${opts.map(o => `<button type="button" data-p="${o}" class="gp-btn w-full py-2.5 px-3 rounded-xl border-2 border-slate-200 bg-white hover:border-emerald-500 font-bold text-xs text-slate-800">${o}</button>`).join('')}
+          </div>
+          <div id="gp-fb" class="hidden space-y-2"></div>
+        </div>
+      </div>
+    `);
+
+    document.querySelectorAll('.gp-btn').forEach(btn => btn.addEventListener('click', () => {
+      if (done) return; done = true;
+      const ok = btn.dataset.p === ansPair;
+      state.stats[5][ok ? 'c' : 'w']++;
+      if (ok) SFX.win(); else SFX.wrong();
+      const fb = document.getElementById('gp-fb'); fb.classList.remove('hidden');
+      fb.innerHTML = `<div class="p-3 rounded-xl text-xs font-bold ${ok ? 'bg-emerald-100 text-emerald-900' : 'bg-rose-100 text-rose-900'}">${ok ? '🎉 แม่นมาก!' : '😅 สลับกันนิดหน่อย!'} เฉลย: <b>${ansPair}</b></div><button id="gp-cont" class="btn-primary w-full py-2.5">ดำเนินการต่อ</button>`;
+      document.getElementById('gp-cont').addEventListener('click', () => { closeModal(); ok ? onSuccess() : onFail(); });
+    }));
+  }
+
+  function runSpeedTestMiniGame({ title, subtitle, onSuccess, onFail }) {
+    const trips = [
+      { desc: 'วิ่งไปทางขวา 60 m แล้วย้อนกลับซ้าย 20 m ในเวลา 20 วินาที', dist: 80, disp: 40, t: 20, speed: 4, vel: 2 },
+      { desc: 'เดินรอบสนามเป็นวงกลมได้ระยะ 100 m กลับมาจุดเริ่มต้นในเวลา 25 วินาที', dist: 100, disp: 0, t: 25, speed: 4, vel: 0 },
+      { desc: 'ปั่นจักรยานไปทางเหนือ 90 m แล้วย้อนกลับใต้ 30 m ในเวลา 10 วินาที', dist: 120, disp: 60, t: 10, speed: 12, vel: 6 }
+    ];
+    const tr = trips[Math.floor(Math.random() * trips.length)];
+    const spOpts = [...new Set([tr.speed, tr.vel, tr.speed + 2, tr.speed * 2].filter(v => v >= 0))].sort((a, b) => a - b);
+    const vlOpts = [...new Set([tr.vel, tr.speed, Math.max(0, tr.vel - 1), tr.vel + 3])].sort((a, b) => a - b);
+    let selSp = null, selVl = null, done = false;
+
+    openModal(`
+      <div class="overflow-hidden rounded-2xl">
+        <div class="p-4 bg-teal-600 text-white">
+          <div class="text-xs font-bold opacity-90">⏱️ Vector Rush • สปีดเทสต์ Speed vs Velocity (5.3)</div>
+          <div class="text-lg font-extrabold">${title}</div>
+          <div class="text-xs opacity-90">${subtitle}</div>
+        </div>
+        <div class="p-4 sm:p-5 space-y-4">
+          <div class="p-3.5 rounded-2xl bg-teal-50 border border-teal-200 text-center space-y-1.5">
+            <div class="text-sm font-extrabold text-slate-900">${tr.desc}</div>
+            <div class="text-[11px] font-bold text-teal-800">ระยะทางรวม = ${tr.dist} m • การกระจัด = ${tr.disp} m • เวลา = ${tr.t} s</div>
+          </div>
+          <div class="space-y-1.5">
+            <div class="text-xs font-extrabold text-slate-700">1) อัตราเร็วเฉลี่ย (Speed = ระยะทางรวม ÷ เวลา)</div>
+            <div class="flex flex-wrap gap-2">
+              ${spOpts.map(v => `<button type="button" data-sp="${v}" class="st-sp flex-1 py-2 rounded-xl border-2 border-slate-200 bg-white font-extrabold text-xs">${v} m/s</button>`).join('')}
+            </div>
+          </div>
+          <div class="space-y-1.5">
+            <div class="text-xs font-extrabold text-slate-700">2) ขนาดความเร็วเฉลี่ย (Velocity = การกระจัด ÷ เวลา)</div>
+            <div class="flex flex-wrap gap-2">
+              ${vlOpts.map(v => `<button type="button" data-vl="${v}" class="st-vl flex-1 py-2 rounded-xl border-2 border-slate-200 bg-white font-extrabold text-xs">${v} m/s</button>`).join('')}
+            </div>
+          </div>
+          <button id="st-submit" class="btn-primary w-full py-2.5 text-sm" disabled>ตรวจคำตอบ!</button>
+          <div id="st-fb" class="hidden space-y-2"></div>
+        </div>
+      </div>
+    `);
+
+    const sub = document.getElementById('st-submit');
+    const sync = () => { sub.disabled = (selSp === null || selVl === null); };
+    document.querySelectorAll('.st-sp').forEach(b => b.addEventListener('click', () => {
+      if (done) return; selSp = Number(b.dataset.sp);
+      document.querySelectorAll('.st-sp').forEach(x => x.className = `st-sp flex-1 py-2 rounded-xl border-2 font-extrabold text-xs ${Number(x.dataset.sp) === selSp ? 'border-teal-600 bg-teal-50 text-teal-900' : 'border-slate-200 bg-white'}`);
+      sync();
+    }));
+    document.querySelectorAll('.st-vl').forEach(b => b.addEventListener('click', () => {
+      if (done) return; selVl = Number(b.dataset.vl);
+      document.querySelectorAll('.st-vl').forEach(x => x.className = `st-vl flex-1 py-2 rounded-xl border-2 font-extrabold text-xs ${Number(x.dataset.vl) === selVl ? 'border-teal-600 bg-teal-50 text-teal-900' : 'border-slate-200 bg-white'}`);
+      sync();
+    }));
+    sub.addEventListener('click', () => {
+      if (done) return; done = true;
+      const ok = selSp === tr.speed && selVl === tr.vel;
+      state.stats[5][ok ? 'c' : 'w']++;
+      if (ok) SFX.win(); else SFX.wrong();
+      sub.classList.add('hidden');
+      const fb = document.getElementById('st-fb'); fb.classList.remove('hidden');
+      fb.innerHTML = `<div class="p-3 rounded-xl text-xs font-bold ${ok ? 'bg-emerald-100 text-emerald-900' : 'bg-rose-100 text-rose-900'}">${ok ? '🎉 เยี่ยมมาก! ไม่จำสลับกันแล้ว!' : '😅 ยังสลับกันอยู่นิดนึง!'} เฉลย: Speed = ${tr.dist}/${tr.t} = <b>${tr.speed} m/s</b> | Velocity = ${tr.disp}/${tr.t} = <b>${tr.vel} m/s</b></div><button id="st-cont" class="btn-primary w-full py-2.5">ดำเนินการต่อ</button>`;
+      document.getElementById('st-cont').addEventListener('click', () => { closeModal(); ok ? onSuccess() : onFail(); });
+    });
+  }
+
+  // ======== STAGE 3: ENERGY BUILDER (CH. 6) ========
+  function runWorkCheckMiniGame({ title, subtitle, onSuccess, onFail }) {
+    const scenarios = [
+      { text: 'ออกแรงผลักกำแพงปูนสุดแรง แต่กำแพงไม่ขยับเลย', hasWork: false, exp: 's = 0 จึงไม่เกิดงาน (W = 0 J)' },
+      { text: 'ถือกระเป๋านักเรียนเดินไปข้างหน้าในแนวราบด้วยความเร็วคงที่', hasWork: false, exp: 'แรงยกตั้งฉาก (90°) กับทิศเดิน จึง W = 0 J' },
+      { text: 'ยกกล่องหนังสือขึ้นวางบนโต๊ะสูง 1 เมตร', hasWork: true, exp: 'แรงยกและระยะทางอยู่ในทิศขึ้นเหมือนกัน → เกิดงาน!' },
+      { text: 'ลากเก้าอี้ไปทางขวาเป็นระยะ 3 เมตร', hasWork: true, exp: 'แรงและระยะทางอยู่ในแนวเดียวกัน → เกิดงาน!' }
+    ];
+    const calcPool = [
+      { q: 'ออกแรง 50 N ลากกล่องไปตามแนวแรงได้ระยะ 4 m เกิดงาน (W) เท่าไร?', ans: '200 J', opts: ['200 J', '54 J', '12.5 J', '100 J'], exp: 'W = F × s = 50 × 4 = 200 J' },
+      { q: 'ทำงานได้ 600 J ในเวลา 10 วินาที มีกำลัง (P) เท่าไร?', ans: '60 W', opts: ['60 W', '6,000 W', '600 W', '10 W'], exp: 'P = W ÷ t = 600 ÷ 10 = 60 W' }
+    ];
+    const sc = scenarios[Math.floor(Math.random() * scenarios.length)];
+    const calc = calcPool[Math.floor(Math.random() * calcPool.length)];
+    let step = 1, p1ok = false, done = false;
+
+    const renderStep1 = () => {
+      openModal(`
+        <div class="overflow-hidden rounded-2xl">
+          <div class="p-4 bg-orange-500 text-white">
+            <div class="text-xs font-bold opacity-90">🛠️ Energy Builder • มีงานหรือไม่มีงาน? (6.1)</div>
+            <div class="text-lg font-extrabold">${title}</div>
+            <div class="text-xs opacity-90">${subtitle}</div>
+          </div>
+          <div class="p-5 space-y-4 text-center">
+            <div class="text-xs font-bold text-slate-400">ด่านย่อย 1/2</div>
+            <div class="p-4 rounded-2xl bg-orange-50 border border-orange-200 text-base font-extrabold text-slate-900">${sc.text}</div>
+            <div class="grid grid-cols-2 gap-3">
+              <button type="button" data-w="yes" class="wk-btn py-3.5 rounded-2xl border-2 border-emerald-400 bg-emerald-50 hover:bg-emerald-100 font-extrabold text-emerald-900 text-sm">✓ เกิดงาน</button>
+              <button type="button" data-w="no" class="wk-btn py-3.5 rounded-2xl border-2 border-rose-400 bg-rose-50 hover:bg-rose-100 font-extrabold text-rose-900 text-sm">✗ ไม่เกิดงาน</button>
+            </div>
+            <div id="wk-fb" class="hidden space-y-2"></div>
+          </div>
+        </div>
+      `);
+      document.querySelectorAll('.wk-btn').forEach(btn => btn.addEventListener('click', () => {
+        if (step !== 1) return; step = 2;
+        p1ok = (btn.dataset.w === 'yes') === sc.hasWork;
+        if (p1ok) SFX.click(); else SFX.wrong();
+        const fb = document.getElementById('wk-fb'); fb.classList.remove('hidden');
+        fb.innerHTML = `<div class="p-2.5 rounded-xl text-xs font-bold ${p1ok ? 'bg-emerald-100 text-emerald-900' : 'bg-rose-100 text-rose-900'}">${p1ok ? '✅ ถูก!' : '❌ ผิด!'} ${sc.exp}</div><button id="wk-next" class="btn-primary w-full py-2.5 text-sm">ไปต่อด่านคำนวณ (2/2) →</button>`;
+        document.getElementById('wk-next').addEventListener('click', renderStep2);
+      }));
+    };
+
+    const renderStep2 = () => {
+      const opts = [...calc.opts].sort(() => Math.random() - 0.5);
+      openModal(`
+        <div class="overflow-hidden rounded-2xl">
+          <div class="p-4 bg-orange-600 text-white">
+            <div class="text-xs font-bold opacity-90">🛠️ Energy Builder • คำนวณงาน/กำลัง (6.1)</div>
+            <div class="text-lg font-extrabold">${title}</div>
+          </div>
+          <div class="p-5 space-y-4">
+            <div class="text-xs font-bold text-center text-slate-400">ด่านย่อย 2/2</div>
+            <div class="text-sm font-extrabold text-slate-900 text-center">${calc.q}</div>
+            <div class="grid grid-cols-2 gap-2">
+              ${opts.map(o => `<button type="button" data-c="${o}" class="wc-btn py-2.5 rounded-xl border-2 border-slate-200 bg-white hover:border-orange-500 font-extrabold text-sm">${o}</button>`).join('')}
+            </div>
+            <div id="wc-fb" class="hidden space-y-2"></div>
+          </div>
+        </div>
+      `);
+      document.querySelectorAll('.wc-btn').forEach(btn => btn.addEventListener('click', () => {
+        if (done) return; done = true;
+        const p2ok = btn.dataset.c === calc.ans;
+        const ok = p1ok && p2ok;
+        state.stats[6][ok ? 'c' : 'w']++;
+        if (ok) SFX.win(); else SFX.wrong();
+        const fb = document.getElementById('wc-fb'); fb.classList.remove('hidden');
+        fb.innerHTML = `<div class="p-3 rounded-xl text-xs font-bold ${ok ? 'bg-emerald-100 text-emerald-900' : 'bg-rose-100 text-rose-900'}">${ok ? '🎉 ผ่านทั้ง 2 ด่าน!' : '😅 พลาดไปบางด่าน!'} ${calc.exp}</div><button id="wc-cont" class="btn-primary w-full py-2.5">ดำเนินการต่อ</button>`;
+        document.getElementById('wc-cont').addEventListener('click', () => { closeModal(); ok ? onSuccess() : onFail(); });
+      }));
+    };
+    renderStep1();
+  }
+
+  function runMachineMatchMiniGame({ title, subtitle, onSuccess, onFail }) {
+    const pairs = [
+      { obj: '✂️ กรรไกร / คีม', ans: 'คานอันดับ 1', note: 'จุดหมุน (F) อยู่ตรงกลาง' },
+      { obj: '🛒 รถเข็นทราย / ที่เปิดขวด', ans: 'คานอันดับ 2', note: 'แรงต้าน (L) อยู่ตรงกลาง ผ่อนแรงเสมอ' },
+      { obj: '🥢 ตะเกียบ / แหนบ / ไม้กวาด', ans: 'คานอันดับ 3', note: 'แรงพยายาม (E) อยู่ตรงกลาง' },
+      { obj: '🪓 ขวาน / มีดผ่าฟืน', ans: 'ลิ่ม (Wedge)', note: 'ใช้แยกวัตถุออกจากกัน' },
+      { obj: '🔩 นอต / แม่แรงยกรถ', ans: 'สกรู (Screw)', note: 'เปลี่ยนการหมุนเป็นแรงกดแนวตรง' },
+      { obj: '🚪 ลูกบิดประตู / พวงมาลัย', ans: 'ล้อและเพลา', note: 'รัศมีล้อใหญ่กว่าเพลา ช่วยผ่อนแรง' },
+      { obj: '🚩 รอกยอดเสาธง', ans: 'รอกเดี่ยวตายตัว', note: 'ไม่ผ่อนแรง แต่ช่วยเปลี่ยนทิศแรง' }
+    ];
+    const p = pairs[Math.floor(Math.random() * pairs.length)];
+    const allChoices = pairs.map(x => x.ans);
+    const opts = [p.ans, ...allChoices.filter(x => x !== p.ans).sort(() => Math.random() - 0.5).slice(0, 3)].sort(() => Math.random() - 0.5);
+    let done = false;
+
+    openModal(`
+      <div class="overflow-hidden rounded-2xl">
+        <div class="p-4 bg-amber-600 text-white">
+          <div class="text-xs font-bold opacity-90">⚙️ Energy Builder • จับคู่เครื่องกลอย่างง่าย (6.2)</div>
+          <div class="text-lg font-extrabold">${title}</div>
+          <div class="text-xs opacity-90">${subtitle}</div>
+        </div>
+        <div class="p-5 space-y-4 text-center">
+          <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xl font-extrabold text-slate-900">${p.obj}</div>
+          <div class="text-xs text-slate-600 font-semibold">อุปกรณ์นี้จัดเป็นเครื่องกลอย่างง่ายประเภทใด?</div>
+          <div class="grid grid-cols-2 gap-2">
+            ${opts.map(o => `<button type="button" data-m="${o}" class="mm-btn py-3 px-2 rounded-xl border-2 border-slate-200 bg-white hover:border-amber-500 font-extrabold text-xs text-slate-800">${o}</button>`).join('')}
+          </div>
+          <div id="mm-fb" class="hidden space-y-2"></div>
+        </div>
+      </div>
+    `);
+
+    document.querySelectorAll('.mm-btn').forEach(btn => btn.addEventListener('click', () => {
+      if (done) return; done = true;
+      const ok = btn.dataset.m === p.ans;
+      state.stats[6][ok ? 'c' : 'w']++;
+      if (ok) SFX.win(); else SFX.wrong();
+      const fb = document.getElementById('mm-fb'); fb.classList.remove('hidden');
+      fb.innerHTML = `<div class="p-3 rounded-xl text-xs font-bold ${ok ? 'bg-emerald-100 text-emerald-900' : 'bg-rose-100 text-rose-900'}">${ok ? '🎉 ถูกต้อง!' : '😅 ยังไม่ใช่!'} เฉลย: <b>${p.ans}</b> (${p.note})</div><button id="mm-cont" class="btn-primary w-full py-2.5">ดำเนินการต่อ</button>`;
+      document.getElementById('mm-cont').addEventListener('click', () => { closeModal(); ok ? onSuccess() : onFail(); });
+    }));
+  }
+
+  function runLeverMiniGame({ title, subtitle, onSuccess, onFail }) {
+    const leftForce = [20, 30, 40][Math.floor(Math.random() * 3)];
+    const leftDist = [2, 3, 4][Math.floor(Math.random() * 3)];
+    const rightForce = leftForce === 40 ? 20 : leftForce === 30 ? 20 : 40;
+    const targetDist = (leftForce * leftDist) / rightForce;
+
+    openModal(`
+      <div class="overflow-hidden rounded-2xl">
+        <div class="p-4 bg-sky-600 text-white">
+          <div class="text-xs font-bold opacity-90">⚖️ มินิเกมบท 4: ปรับสมดุลคาน (Moment of Force)</div>
+          <div class="text-lg font-extrabold">${title}</div>
+          <div class="text-xs opacity-90">${subtitle}</div>
+        </div>
+        <div class="p-5 space-y-4">
+          <div class="text-xs text-center text-slate-600">วางน้ำหนักฝั่งขวา (<b>${rightForce} N</b>) ที่ระยะกี่เมตร เพื่อให้คานสมดุล?</div>
+          <div class="relative h-36 bg-sky-50 border border-sky-200 rounded-2xl flex flex-col items-center justify-center overflow-hidden">
+            <div id="lever-beam" class="lever-beam relative w-72 h-2.5 bg-slate-800 rounded-full" style="transform: rotate(-8deg);">
+              <div class="absolute -top-9 flex flex-col items-center" style="left:${Math.max(4, 50 - leftDist * 7)}%; transform:translateX(-50%);">
+                <div class="px-1.5 py-0.5 rounded bg-sky-700 text-white text-[10px] font-bold">${leftForce}N</div>
+                <div class="w-6 h-6 bg-sky-500 rounded-md border-2 border-slate-800"></div>
+              </div>
+              <div id="right-weight" class="absolute -top-9 flex flex-col items-center" style="left:${Math.min(96, 50 + 2 * 7)}%; transform:translateX(-50%);">
+                <div class="px-1.5 py-0.5 rounded bg-rose-700 text-white text-[10px] font-bold">${rightForce}N</div>
+                <div class="w-6 h-6 bg-rose-500 rounded-md border-2 border-slate-800"></div>
+              </div>
+            </div>
+            <div class="w-0 h-0 border-l-[14px] border-r-[14px] border-b-[22px] border-l-transparent border-r-transparent border-b-amber-500 -mt-0.5"></div>
+            <div class="flex justify-between w-72 text-[10px] font-bold text-slate-500 mt-1">
+              <span>ซ้าย: ${leftDist} m</span><span>จุดหมุน</span><span id="right-dist-label">ขวา: 2 m</span>
+            </div>
+          </div>
+          <div class="space-y-1.5">
+            <input id="lever-slider" type="range" min="1" max="8" step="0.5" value="2" class="w-full accent-sky-600" />
+            <div class="flex justify-between text-[11px] font-bold text-slate-500"><span>1 m</span><span>ปรับระยะห่าง d</span><span>8 m</span></div>
+          </div>
+          <button id="lever-test" class="btn-primary w-full py-3">ปล่อยคานตรวจสอบสมดุล!</button>
+          <div id="lever-fb" class="hidden space-y-2"></div>
+        </div>
+      </div>
+    `);
+
+    const slider = document.getElementById('lever-slider');
+    const rw = document.getElementById('right-weight');
+    const lbl = document.getElementById('right-dist-label');
+    const beam = document.getElementById('lever-beam');
+    slider.addEventListener('input', () => { const d = Number(slider.value); lbl.textContent = `ขวา: ${d} m`; rw.style.left = `${Math.min(96, 50 + d * 6)}%`; });
+    document.getElementById('lever-test').addEventListener('click', () => {
+      const d = Number(slider.value), leftM = leftForce * leftDist, rightM = rightForce * d;
+      const ok = Math.abs(leftM - rightM) < 0.01;
+      state.stats[4][ok ? 'c' : 'w']++;
+      beam.style.transform = ok ? 'rotate(0deg)' : leftM > rightM ? 'rotate(-16deg)' : 'rotate(16deg)';
+      slider.disabled = true; document.getElementById('lever-test').disabled = true;
+      if (ok) SFX.win(); else SFX.wrong();
+      const fb = document.getElementById('lever-fb'); fb.classList.remove('hidden');
+      fb.innerHTML = `<div class="p-3 rounded-xl text-xs font-bold ${ok?'bg-emerald-100 text-emerald-900':'bg-rose-100 text-rose-900'}">${ok?`🎉 สมดุลเป๊ะ! (${leftM} = ${rightM} Nm)`:`😅 เอียง! ซ้าย ${leftM} ≠ ขวา ${rightM} (ต้องวางที่ ${targetDist} m)`}</div><button id="mini-cont" class="btn-primary w-full py-2.5">ดำเนินการต่อ</button>`;
+      document.getElementById('mini-cont').addEventListener('click', () => { closeModal(); ok ? onSuccess() : onFail(); });
+    });
+  }
+
+  function runSortMiniGame({ title, subtitle, onSuccess, onFail }) {
+    const cards = shuffle(SORT_CARDS).slice(0, 4);
+    let idx = 0, timeLeft = 18, failed = false;
+    openModal(`
+      <div class="overflow-hidden rounded-2xl">
+        <div class="p-4 bg-emerald-600 text-white flex items-center justify-between">
+          <div><div class="text-xs font-bold opacity-90">⏱️ มินิเกมบท 5: แยก Scalar vs Vector</div><div class="text-lg font-extrabold">${title}</div></div>
+          <div id="sort-timer" class="bg-white/20 px-3 py-1 rounded-full font-extrabold text-sm">18s</div>
+        </div>
+        <div class="p-5 space-y-4 text-center">
+          <div class="text-xs text-slate-600">แยกให้ถูกครบ <b>4 การ์ด</b> ก่อนหมดเวลา! (${subtitle})</div>
+          <div id="sort-progress" class="flex justify-center gap-1.5"></div>
+          <div id="sort-word" class="py-8 px-4 rounded-2xl bg-emerald-50 border-2 border-emerald-300 text-2xl font-extrabold text-slate-900"></div>
+          <div class="grid grid-cols-2 gap-3">
+            <button id="btn-scalar" class="py-3.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-extrabold text-sm shadow">📏 SCALAR</button>
+            <button id="btn-vector" class="py-3.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-extrabold text-sm shadow">🧭 VECTOR</button>
+          </div>
+          <div id="sort-fb" class="hidden space-y-2"></div>
+        </div>
+      </div>
+    `);
+    const renderCard = () => {
+      document.getElementById('sort-word').textContent = cards[idx].word;
+      document.getElementById('sort-progress').innerHTML = cards.map((_, i) => `<span class="w-7 h-2 rounded-full ${i<idx?'bg-emerald-500':i===idx?'bg-amber-400':'bg-slate-200'}"></span>`).join('');
+    };
+    renderCard();
+    const finish = (ok, msg) => {
+      clearActiveTimer(); state.stats[5][ok ? 'c' : 'w']++;
+      document.getElementById('btn-scalar').disabled = true; document.getElementById('btn-vector').disabled = true;
+      if (ok) SFX.win(); else SFX.wrong();
+      const fb = document.getElementById('sort-fb'); fb.classList.remove('hidden');
+      fb.innerHTML = `<div class="p-3 rounded-xl text-xs font-bold ${ok?'bg-emerald-100 text-emerald-900':'bg-rose-100 text-rose-900'}">${msg}</div><button id="sort-cont" class="btn-primary w-full py-2.5">ดำเนินการต่อ</button>`;
+      document.getElementById('sort-cont').addEventListener('click', () => { closeModal(); ok ? onSuccess() : onFail(); });
+    };
+    clearActiveTimer();
+    activeTimer = setInterval(() => { timeLeft--; const el = document.getElementById('sort-timer'); if (el) el.textContent = `${timeLeft}s`; if (timeLeft <= 0 && !failed) { failed = true; finish(false, '⏰ หมดเวลา!'); } }, 1000);
+    const pick = type => {
+      if (failed) return;
+      if (cards[idx].type === type) { SFX.step(); if (++idx >= cards.length) finish(true, '🎉 แยกถูกครบทั้ง 4 การ์ด!'); else renderCard(); }
+      else { failed = true; finish(false, `😅 "${cards[idx].word}" เป็น ${cards[idx].type.toUpperCase()}!`); }
+    };
+    document.getElementById('btn-scalar').addEventListener('click', () => pick('scalar'));
+    document.getElementById('btn-vector').addEventListener('click', () => pick('vector'));
+  }
+
+  function runPendulumMiniGame({ title, subtitle, onSuccess, onFail }) {
+    const askType = Math.random() < 0.5 ? 'KE' : 'PE';
+    const targetLabel = askType === 'KE' ? 'พลังงานจลน์ (KE) สูงสุด' : 'พลังงานศักย์ (PE) สูงสุด';
+    openModal(`
+      <div class="overflow-hidden rounded-2xl">
+        <div class="p-4 bg-orange-600 text-white"><div class="text-xs font-bold opacity-90">🕰️ มินิเกมบท 6: ลูกตุ้มอนุรักษ์พลังงาน</div><div class="text-lg font-extrabold">${title}</div><div class="text-xs opacity-90">${subtitle}</div></div>
+        <div class="p-5 space-y-4 text-center">
+          <div class="text-sm font-bold text-slate-700">คลิกเลือกตำแหน่งที่มี <span class="text-orange-600">${targetLabel}</span></div>
+          <div class="relative h-48 bg-orange-50 border border-orange-200 rounded-2xl flex items-start justify-center pt-3">
+            <svg viewBox="0 0 300 175" class="w-full h-full max-w-xs">
+              <line x1="60" y1="12" x2="240" y2="12" stroke="#334155" stroke-width="6" stroke-linecap="round"/>
+              <path d="M 65 80 Q 150 155 235 80" fill="none" stroke="#fdba74" stroke-width="2" stroke-dasharray="5 5"/>
+              <g class="pend-node cursor-pointer" data-pos="P"><line x1="150" y1="12" x2="72" y2="88" stroke="#94a3b8" stroke-width="2"/><circle cx="72" cy="88" r="22" fill="#fed7aa" stroke="#ea580c" stroke-width="3"/><text x="72" y="94" text-anchor="middle" font-size="16" font-weight="800" fill="#9a3412">P</text></g>
+              <g class="pend-node cursor-pointer" data-pos="Q"><line x1="150" y1="12" x2="150" y2="132" stroke="#94a3b8" stroke-width="2"/><circle cx="150" cy="132" r="22" fill="#fed7aa" stroke="#ea580c" stroke-width="3"/><text x="150" y="138" text-anchor="middle" font-size="16" font-weight="800" fill="#9a3412">Q</text></g>
+              <g class="pend-node cursor-pointer" data-pos="R"><line x1="150" y1="12" x2="228" y2="88" stroke="#94a3b8" stroke-width="2"/><circle cx="228" cy="88" r="22" fill="#fed7aa" stroke="#ea580c" stroke-width="3"/><text x="228" y="94" text-anchor="middle" font-size="16" font-weight="800" fill="#9a3412">R</text></g>
+            </svg>
+          </div>
+          <div id="pend-fb" class="hidden space-y-2"></div>
+        </div>
+      </div>
+    `);
+    let done = false;
+    document.querySelectorAll('.pend-node').forEach(node => {
+      node.addEventListener('click', () => {
+        if (done) return; done = true;
+        const pos = node.dataset.pos, ok = askType === 'KE' ? pos === 'Q' : (pos === 'P' || pos === 'R');
+        state.stats[6][ok ? 'c' : 'w']++;
+        if (ok) SFX.win(); else SFX.wrong();
+        const fb = document.getElementById('pend-fb'); fb.classList.remove('hidden');
+        fb.innerHTML = `<div class="p-3 rounded-xl text-xs font-bold ${ok?'bg-emerald-100 text-emerald-900':'bg-rose-100 text-rose-900'}">${ok?`🎉 ถูกต้อง! ที่ ${pos} มี ${targetLabel}`:`😅 ผิด! Q มี KE สูงสุด, P และ R มี PE สูงสุด`}</div><button id="pend-cont" class="btn-primary w-full py-2.5">ดำเนินการต่อ</button>`;
+        document.getElementById('pend-cont').addEventListener('click', () => { closeModal(); ok ? onSuccess() : onFail(); });
+      });
+    });
+  }
+
+  function runQuizModal({ chapter, title, subtitle, onSuccess, onFail }) {
+    const q = drawQuestion(chapter), m = CH_META[q.chapter];
+    let hintUsed = false;
+    openModal(`
+      <div class="overflow-hidden rounded-2xl">
+        <div class="px-5 py-4 text-white" style="background:${m.color}"><div class="text-xs font-bold opacity-95">${m.label} • ${q.topic}</div><div class="text-lg font-extrabold">${title}</div><div class="text-xs opacity-90">${subtitle}</div></div>
+        <div class="p-5 space-y-3.5">
+          <div class="text-base font-bold text-slate-900 leading-relaxed">${q.q}</div>
+          <div id="hint-box" class="hidden p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900"><b>💡 ใบ้สูตร:</b> ${q.hint}</div>
+          <div class="space-y-2">${q.options.map((opt, i) => `<button data-opt="${i}" class="opt-btn w-full text-left px-4 py-2.5 rounded-xl border-2 border-slate-200 hover:border-sky-500 hover:bg-sky-50 font-semibold text-sm flex items-center gap-2.5"><span class="w-6 h-6 rounded-full bg-slate-100 text-slate-700 font-bold text-xs flex items-center justify-center flex-shrink-0">${['A','B','C','D'][i]}</span><span>${opt}</span></button>`).join('')}</div>
+          <button id="hint-btn" class="text-xs font-bold px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900">💡 ใบ้สูตร (-$30)</button>
+          <div id="fb-box" class="hidden space-y-2.5"></div>
+        </div>
+      </div>
+    `);
+    const hintBtn = document.getElementById('hint-btn');
+    hintBtn.addEventListener('click', () => { if (hintUsed) return; hintUsed = true; state.players[state.turnIndex].cash -= 30; renderPlayers(); document.getElementById('hint-box').classList.remove('hidden'); hintBtn.disabled = true; hintBtn.classList.add('opacity-50'); });
+    document.querySelectorAll('.opt-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const picked = Number(btn.dataset.opt), ok = picked === q.ans;
+        state.stats[q.chapter][ok ? 'c' : 'w']++;
+        document.querySelectorAll('.opt-btn').forEach((b, i) => {
+          b.disabled = true;
+          b.className = i === q.ans ? 'w-full text-left px-4 py-2.5 rounded-xl border-2 border-emerald-500 bg-emerald-50 text-emerald-900 font-bold text-sm flex items-center gap-2.5'
+            : (i === picked && !ok) ? 'w-full text-left px-4 py-2.5 rounded-xl border-2 border-rose-500 bg-rose-50 text-rose-900 font-bold text-sm flex items-center gap-2.5'
+            : 'w-full text-left px-4 py-2.5 rounded-xl border border-slate-100 bg-slate-50 text-slate-400 text-sm flex items-center gap-2.5';
+        });
+        hintBtn.disabled = true;
+        if (ok) SFX.win(); else SFX.wrong();
+        const fb = document.getElementById('fb-box'); fb.classList.remove('hidden');
+        fb.innerHTML = `<div class="p-3 rounded-xl text-xs font-bold ${ok?'bg-emerald-100 text-emerald-900':'bg-rose-100 text-rose-900'}">${ok?'🎉 ถูกต้อง!':'😅 ยังไม่ถูก'} — ${q.explain}</div><button id="fb-go" class="btn-primary w-full py-2.5">ดำเนินการต่อ</button>`;
+        document.getElementById('fb-go').addEventListener('click', () => { closeModal(); ok ? onSuccess() : onFail(); });
+      });
+    });
+  }
+
+  // ---------------- BOT AI ----------------
+  function botUnowned(bot, tile) {
+    const price = getBuyPrice(bot, tile);
+    if (bot.cash < price) return setTimeout(endTurn, 550);
+    setTimeout(() => {
+      if (Math.random() < 0.62) { bot.cash = bot.cash - price + 40; state.owners[tile.id] = bot.idx; state.houses[tile.id] = 0; SFX.cash(); addLog(`🤖 ${bot.name} ซื้อ ${tile.name} สำเร็จ!`); }
+      else { bot.cash -= 60; SFX.wrong(); addLog(`🤖 ${bot.name} ตอบพลาดที่ ${tile.name} (-$60)`); }
+      renderAll(); setTimeout(endTurn, 600);
+    }, 650);
+  }
+  function botUpgrade(bot, tile) {
+    const cost = getUpgradePrice(bot, tile);
+    if (bot.cash < cost + 120) return setTimeout(endTurn, 450);
+    setTimeout(() => {
+      if (Math.random() < 0.58) { bot.cash -= cost; state.houses[tile.id] = (state.houses[tile.id] || 0) + 1; SFX.cash(); addLog(`🤖 ${bot.name} อัปเกรด ${tile.name} เป็น Lv.${state.houses[tile.id]}!`); }
+      else { bot.cash -= 30; addLog(`🤖 ${bot.name} อัปเกรดพลาด (-$30)`); }
+      renderAll(); setTimeout(endTurn, 600);
+    }, 600);
+  }
+  function botRent(bot, owner, tile, rent) {
+    setTimeout(() => {
+      if (Math.random() < 0.5) { const half = Math.round(rent * 0.5); bot.cash -= half; owner.cash += half; SFX.cash(); addLog(`🤖 ${bot.name} ลดค่าเช่าสำเร็จ จ่าย $${half}`); }
+      else { bot.cash -= rent; owner.cash += rent; SFX.cash(); addLog(`🤖 ${bot.name} จ่ายค่าเช่า $${rent} ให้ ${owner.name}`); }
+      renderAll(); setTimeout(endTurn, 600);
+    }, 600);
+  }
+
+  // ---------------- END TURN & GAME OVER ----------------
+  function endTurn() {
+    state.busy = false;
+    const bank = state.players.find(p => p.cash < 0);
+    if (bank) return showGameOver(`${bank.name} ล้มละลาย!`);
+    state.turnIndex = (state.turnIndex + 1) % state.players.length;
+    if (state.turnIndex === 0) {
+      state.round++;
+      if (state.maxRounds < 99 && state.round > state.maxRounds) return showGameOver(`ครบ ${state.maxRounds} รอบแล้ว!`);
+      if (state.round % 3 === 0) triggerGlobalEvent();
+      else if (state.globalEvent && state.round % 3 === 1) { state.globalEvent = null; addLog('🌤️ อีเวนต์โลกจบลงแล้ว กระดานกลับสู่ปกติ'); }
+    }
+    if (net.active) broadcastGameState();
+    renderAll();
+    const cur = state.players[state.turnIndex];
+    if (cur.isBot) {
+      setTimeout(() => {
+        if (cur.stuck > 0) { cur.stuck = 0; addLog(`🤖 ${cur.name} พัก 1 ตา`); endTurn(); }
+        else rollAndMove(cur);
+      }, 800);
+    }
+  }
+
+  function showGameOver(reason) {
+    SFX.fanfare(); boomConfetti();
+    const ranked = state.players.map(p => ({ ...p, nw: calcNetWorth(p.idx) })).sort((a, b) => b.nw - a.nw);
+    const statRow = ch => {
+      const s = state.stats[ch], tot = s.c + s.w, pct = tot ? Math.round((s.c / tot) * 100) : 0, m = CH_META[ch];
+      return `<div class="p-2.5 rounded-xl border ${m.border} ${m.bg} flex justify-between text-xs font-bold ${m.text}"><span>${m.label}</span><span>ถูก ${s.c}/${tot} (${tot ? pct + '%' : '—'})</span></div>`;
+    };
+    openModal(`
+      <div class="p-6 text-center space-y-4">
+        <div class="text-5xl">🏆</div>
+        <div><div class="text-xs font-bold text-slate-500">${reason}</div><h2 class="text-2xl font-extrabold mt-1">${ranked[0].name} เป็นผู้ชนะ!</h2></div>
+        <div class="space-y-2 text-left">
+          ${ranked.map((p, i) => `
+            <div class="flex items-center justify-between p-3 rounded-xl border ${i === 0 ? 'bg-amber-50 border-amber-300' : 'bg-slate-50 border-slate-200'}">
+              <div class="flex items-center gap-2"><span class="text-lg">${i === 0 ? '🥇' : '🥈'}</span><span class="font-bold text-sm">${p.name}</span></div>
+              <div class="text-right"><div class="font-extrabold">$${p.nw}</div><div class="text-[10px] text-slate-500">เงินสด $${p.cash}</div></div>
+            </div>
+          `).join('')}
+        </div>
+        <div class="text-left space-y-1.5">
+          <div class="text-xs font-bold text-slate-500">🏅 เหรียญรางวัลประจำเกม</div>
+          <div class="flex flex-wrap gap-1.5">${buildEndBadgesHtml(ranked)}</div>
+        </div>
+        <div class="space-y-1.5 text-left">
+          <div class="text-xs font-bold text-slate-500">สรุปความแม่นยำตามบทเรียน (บท 4–6)</div>
+          ${statRow(4)}${statRow(5)}${statRow(6)}
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="pa-btn" class="btn-primary py-3">เล่นอีกครั้ง 🎲</button>
+          <button id="bs-btn" class="rounded-xl bg-slate-100 hover:bg-slate-200 font-bold text-slate-700 py-3">กลับหน้าตั้งค่า</button>
+        </div>
+      </div>
+    `);
+    document.getElementById('pa-btn').addEventListener('click', () => { closeModal(); startGame(); });
+    document.getElementById('bs-btn').addEventListener('click', () => { closeModal(); document.getElementById('game-screen').classList.add('hidden'); document.getElementById('setup-screen').classList.remove('hidden'); });
+  }
+
+
+  // ---------------- ALL-IN-ONE UPGRADE SYSTEMS ----------------
+  const GLOBAL_EVENTS = [
+    { id: 'ice', icon: '🧊', title: 'พื้นกลายเป็นน้ำแข็ง!', desc: 'แรงเสียดทานต่ำลง — ทอยเต๋าเดินเพิ่ม +2 ช่องฟรีทั้งรอบ', cls: 'bg-cyan-50 border-cyan-400 text-cyan-900' },
+    { id: 'gravity', icon: '🌍', title: 'แรงโน้มถ่วง 2 เท่า!', desc: 'ค่าเช่าทุกแปลงบนกระดานเพิ่ม ×1.5 ทั้งรอบ', cls: 'bg-rose-50 border-rose-400 text-rose-900' },
+    { id: 'clean_energy', icon: '☀️', title: 'ชั่วโมงพลังงานสะอาด!', desc: 'อัปเกรดบ้านทุกแปลงลดราคา 50% ทั้งรอบ', cls: 'bg-emerald-50 border-emerald-400 text-emerald-900' },
+    { id: 'magnetic_storm', icon: '🧲', title: 'พายุสนามแม่เหล็ก!', desc: 'ใครผ่านจุด GO รอบนี้รับโบนัสเพิ่มอีก +$100!', cls: 'bg-indigo-50 border-indigo-400 text-indigo-900' }
+  ];
+
+  function triggerGlobalEvent() {
+    const ev = GLOBAL_EVENTS[Math.floor(Math.random() * GLOBAL_EVENTS.length)];
+    state.globalEvent = ev;
+    SFX.fanfare();
+    toast(`${ev.icon} อีเวนต์โลก: ${ev.title}`);
+    addLog(`${ev.icon} อีเวนต์รอบ ${state.round}: ${ev.title} (${ev.desc})`);
+  }
+
+  function renderGlobalEventBanner() {
+    const el = document.getElementById('global-event-banner');
+    if (!el) return;
+    if (!state.globalEvent) { el.classList.add('hidden'); return; }
+    const ev = state.globalEvent;
+    el.className = `mb-2.5 px-4 py-2 rounded-2xl border-2 text-xs sm:text-sm font-extrabold flex items-center justify-between gap-2 shadow-sm event-banner-anim ${ev.cls}`;
+    el.innerHTML = `<span>${ev.icon} <b>อีเวนต์โลก:</b> ${ev.title}</span><span class="text-[11px] font-bold opacity-85">${ev.desc}</span>`;
+  }
+
+  function spawnMoneyPopup(text, isGain) {
+    const el = document.createElement('div');
+    el.className = `money-pop ${isGain ? 'gain' : 'loss'}`;
+    el.textContent = text;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 1280);
+  }
+
+  function assignSecretMissions() {
+    const pool = [
+      { id: 'ch4', label: 'ครองบท 4 ครบ 4 แปลง', target: 4, progress: idx => getZoneCount(idx, 4) },
+      { id: 'ch5', label: 'ครองบท 5 ครบ 4 แปลง', target: 4, progress: idx => getZoneCount(idx, 5) },
+      { id: 'ch6', label: 'ครองบท 6 ครบ 4 แปลง', target: 4, progress: idx => getZoneCount(idx, 6) },
+      { id: 'houses', label: 'อัปเกรดบ้านรวม 3 หลัง', target: 3, progress: idx => TILES.filter(t => t.type === 'prop' && state.owners[t.id] === idx).reduce((s, t) => s + (state.houses[t.id] || 0), 0) },
+      { id: 'streak', label: 'ตอบถูกติดกัน 3 ครั้ง', target: 3, progress: idx => state.players[idx].maxStreak || 0 }
+    ];
+    const shuffled = [...pool].sort(() => Math.random() - 0.5);
+    state.players.forEach((p, i) => {
+      p.mission = shuffled[i % shuffled.length];
+      p.missionDone = false;
+    });
+  }
+
+  function checkSecretMissions() {
+    if (!state) return;
+    state.players.forEach(p => {
+      if (!p.mission || p.missionDone) return;
+      if (p.mission.progress(p.idx) >= p.mission.target) {
+        p.missionDone = true;
+        p.cash += 300;
+        SFX.fanfare();
+        boomConfetti();
+        spawnMoneyPopup(`🎯 +$300`, true);
+        toast(`🎯 ${p.name} ทำภารกิจลับสำเร็จ! +$300`);
+        addLog(`🎯 ${p.name} ทำภารกิจลับ "${p.mission.label}" สำเร็จ รับรางวัล +$300!`);
+      }
+    });
+  }
+
+  function runFieldMiniGame({ title, subtitle, onSuccess, onFail }) {
+    const cases = [
+      { left: 'N', right: 'N', kind: 'แม่เหล็ก', ans: 'repel', exp: 'ขั้วแม่เหล็กเหมือนกัน (N–N) จะผลักกัน!' },
+      { left: 'N', right: 'S', kind: 'แม่เหล็ก', ans: 'attract', exp: 'ขั้วแม่เหล็กต่างกัน (N–S) จะดูดกัน!' },
+      { left: '+', right: '+', kind: 'ประจุไฟฟ้า', ans: 'repel', exp: 'ประจุไฟฟ้าเหมือนกัน (+/+) จะผลักกัน!' },
+      { left: '+', right: '−', kind: 'ประจุไฟฟ้า', ans: 'attract', exp: 'ประจุไฟฟ้าต่างกัน (+/−) จะดูดกัน!' }
+    ];
+    const c = cases[Math.floor(Math.random() * cases.length)];
+    let done = false;
+    openModal(`
+      <div class="overflow-hidden rounded-2xl">
+        <div class="p-4 bg-indigo-600 text-white">
+          <div class="text-xs font-bold opacity-90">🧲 Force Arena • สนามพลังธรรมชาติ (4.5)</div>
+          <div class="text-lg font-extrabold">${title}</div>
+          <div class="text-xs opacity-90">${subtitle}</div>
+        </div>
+        <div class="p-5 space-y-4 text-center">
+          <div class="text-xs font-bold text-slate-600">คู่นี้เป็น <b>${c.kind}</b> เมื่อเข้าใกล้กันจะเกิดอะไรขึ้น?</div>
+          <div class="flex items-center justify-center gap-4 py-3 bg-indigo-50 border border-indigo-200 rounded-2xl">
+            <div class="w-16 h-16 rounded-2xl bg-rose-500 text-white font-extrabold text-2xl flex items-center justify-center border-2 border-slate-800 shadow">${c.left}</div>
+            <div class="text-2xl font-black text-indigo-500">⟷</div>
+            <div class="w-16 h-16 rounded-2xl bg-sky-500 text-white font-extrabold text-2xl flex items-center justify-center border-2 border-slate-800 shadow">${c.right}</div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <button type="button" data-a="attract" class="fld-btn py-3.5 rounded-2xl border-2 border-emerald-400 bg-emerald-50 hover:bg-emerald-100 font-extrabold text-emerald-900 text-sm">🤝 ดูดกัน (Attract)</button>
+            <button type="button" data-a="repel" class="fld-btn py-3.5 rounded-2xl border-2 border-rose-400 bg-rose-50 hover:bg-rose-100 font-extrabold text-rose-900 text-sm">↔️ ผลักกัน (Repel)</button>
+          </div>
+          <div id="fld-fb" class="hidden space-y-2"></div>
+        </div>
+      </div>
+    `);
+    document.querySelectorAll('.fld-btn').forEach(btn => btn.addEventListener('click', () => {
+      if (done) return; done = true;
+      const ok = btn.dataset.a === c.ans;
+      state.stats[4][ok ? 'c' : 'w']++;
+      if (ok) SFX.win(); else SFX.wrong();
+      const fb = document.getElementById('fld-fb'); fb.classList.remove('hidden');
+      fb.innerHTML = `<div class="p-3 rounded-xl text-xs font-bold ${ok ? 'bg-emerald-100 text-emerald-900' : 'bg-rose-100 text-rose-900'}">${ok ? '🎉 ถูกต้อง!' : '😅 ผิดไปนิด!'} ${c.exp}</div><button id="fld-cont" class="btn-primary w-full py-2.5">ดำเนินการต่อ</button>`;
+      document.getElementById('fld-cont').addEventListener('click', () => { closeModal(); ok ? onSuccess() : onFail(); });
+    }));
+  }
+
+  function openDuelModal(p, opp, onDone) {
+    const qPool = [
+      { prompt: 'เส้นสนามแม่เหล็กด้านนอกแท่งพุ่งจากขั้วไหนไปไหน?', ans: 'N → S', opts: ['N → S', 'S → N'] },
+      { prompt: 'ปริมาณ "การกระจัด" จัดเป็นปริมาณชนิดใด?', ans: 'เวกเตอร์', opts: ['สเกลาร์', 'เวกเตอร์'] },
+      { prompt: 'ถือกระเป๋าเดินแนวราบ เกิดงานทางฟิสิกส์หรือไม่?', ans: 'ไม่เกิดงาน (0 J)', opts: ['เกิดงาน', 'ไม่เกิดงาน (0 J)'] },
+      { prompt: 'ประจุไฟฟ้า (−) กับ (−) เมื่ออยู่ใกล้กันจะเป็นอย่างไร?', ans: 'ผลักกัน', opts: ['ดูดกัน', 'ผลักกัน'] }
+    ];
+    const q = qPool[Math.floor(Math.random() * qPool.length)];
+    let timeLeft = 10, done = false;
+    openModal(`
+      <div class="overflow-hidden rounded-2xl">
+        <div class="p-4 bg-gradient-to-r from-rose-600 to-amber-500 text-white text-center">
+          <div class="text-xs font-bold opacity-90">⚔️ ชนกันกลางกระดาน! ดวลไว 10 วินาที</div>
+          <div class="text-lg font-extrabold">${p.name} VS ${opp.name}</div>
+          <div class="text-xs opacity-90">ผู้ชนะชิงเงิน $100 ทันที!</div>
+        </div>
+        <div class="p-5 space-y-4 text-center">
+          <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-100 text-rose-800 text-xs font-extrabold">⏱️ เหลือเวลา <span id="duel-timer">10</span> วินาที</div>
+          <div class="text-base font-extrabold text-slate-900">${q.prompt}</div>
+          <div class="grid grid-cols-2 gap-3">
+            ${q.opts.map(o => `<button type="button" data-d="${o}" class="duel-opt py-3.5 rounded-2xl border-2 border-slate-200 bg-white hover:border-amber-500 font-extrabold text-sm">${o}</button>`).join('')}
+          </div>
+          <div id="duel-fb" class="hidden space-y-2"></div>
+        </div>
+      </div>
+    `);
+    const finish = (ok, msg) => {
+      if (done) return; done = true;
+      clearInterval(timer);
+      if (ok) { p.cash += 100; opp.cash -= 100; SFX.win(); spawnMoneyPopup('⚔️ +$100', true); }
+      else { p.cash -= 100; opp.cash += 100; SFX.wrong(); spawnMoneyPopup('⚔️ -$100', false); }
+      addLog(`⚔️ ผลดวล ${p.name} vs ${opp.name}: ${ok ? p.name : opp.name} ชนะชิง $100!`);
+      const fb = document.getElementById('duel-fb'); fb.classList.remove('hidden');
+      fb.innerHTML = `<div class="p-3 rounded-xl text-xs font-bold ${ok ? 'bg-emerald-100 text-emerald-900' : 'bg-rose-100 text-rose-900'}">${msg}</div><button id="duel-cont" class="btn-primary w-full py-2.5">เดินต่อบนช่องนี้</button>`;
+      document.getElementById('duel-cont').addEventListener('click', () => { closeModal(); renderAll(); onDone(); });
+    };
+    const timer = setInterval(() => {
+      timeLeft--;
+      const tEl = document.getElementById('duel-timer');
+      if (tEl) tEl.textContent = timeLeft;
+      if (timeLeft <= 0) finish(false, `⏰ หมดเวลา! ${opp.name} ชิงเงิน $100 ไปแล้ว!`);
+    }, 1000);
+    document.querySelectorAll('.duel-opt').forEach(btn => btn.addEventListener('click', () => {
+      const ok = btn.dataset.d === q.ans;
+      finish(ok, ok ? `🎉 ชนะดวล! ${p.name} ชิง $100 จาก ${opp.name}!` : `😅 ตอบพลาด! ${opp.name} ชิง $100 ไป!`);
+    }));
+  }
+
+  function buildEndBadgesHtml(ranked) {
+    const badges = [];
+    const w = ranked[0];
+    badges.push(`<span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-extrabold">👑 มหาเศรษฐี: ${w.name}</span>`);
+    const ch4W = state.players.map(p => ({ name: p.name, c: getZoneCount(p.idx, 4) })).sort((a, b) => b.c - a.c)[0];
+    if (ch4W.c > 0) badges.push(`<span class="px-2.5 py-1 rounded-full bg-sky-100 text-sky-900 border border-sky-300 text-[11px] font-extrabold">🛡️ เจ้าพ่อแรง: ${ch4W.name} (${ch4W.c})</span>`);
+    const ch5W = state.players.map(p => ({ name: p.name, c: getZoneCount(p.idx, 5) })).sort((a, b) => b.c - a.c)[0];
+    if (ch5W.c > 0) badges.push(`<span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 text-[11px] font-extrabold">🚀 จอมเวกเตอร์: ${ch5W.name} (${ch5W.c})</span>`);
+    const hW = state.players.map(p => ({ name: p.name, h: TILES.filter(t => t.type === 'prop' && state.owners[t.id] === p.idx).reduce((s, t) => s + (state.houses[t.id] || 0), 0) })).sort((a, b) => b.h - a.h)[0];
+    if (hW.h > 0) badges.push(`<span class="px-2.5 py-1 rounded-full bg-orange-100 text-orange-900 border border-orange-300 text-[11px] font-extrabold">⚡ ราชาพลังงาน: ${hW.name} (${hW.h} หลัง)</span>`);
+    const totC = state.stats[4].c + state.stats[5].c + state.stats[6].c;
+    const totA = totC + state.stats[4].w + state.stats[5].w + state.stats[6].w;
+    if (totA > 0 && totC / totA >= 0.7) badges.push(`<span class="px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-900 border border-indigo-300 text-[11px] font-extrabold">🎯 แม่นขั้นเทพ (${Math.round((totC / totA) * 100)}%)</span>`);
+    return badges.join('');
+  }
+
+  // ---------------- STUDY SUMMARY (CHAPTERS 4–6 ONLY) ----------------
+  const STUDY_SUMMARY = [
+    {
+      ch: 4,
+      title: 'บทที่ 4: Forces (แรง)',
+      badge: '6 ที่ดินบนกระดาน',
+      theme: {
+        border: 'border-sky-200',
+        activeBorder: 'border-sky-500',
+        bg: 'bg-sky-50/60',
+        headerBg: 'bg-gradient-to-r from-sky-600 to-cyan-600',
+        subBg: 'bg-white',
+        tag: 'bg-sky-100 text-sky-800',
+        accent: 'text-sky-700',
+        varBg: 'bg-sky-50/70'
+      },
+      formulas: [
+        {
+          expr: 'F_net = F₁ + F₂',
+          desc: 'แรงลัพธ์ (ทิศเดียวกัน)',
+          unit: 'N',
+          vars: [
+            { sym: 'F_net', name: 'แรงลัพธ์รวม (Resultant / Net force)', unit: 'นิวตัน (N)' },
+            { sym: 'F₁, F₂', name: 'ขนาดแรงย่อยที่กระทำไปในทิศทางเดียวกัน', unit: 'นิวตัน (N)' }
+          ],
+          example: 'ดันกล่องไปทางขวาพร้อมกันด้วยแรง 10 N และ 15 N → F_net = 10 + 15 = 25 N ไปทางขวา'
+        },
+        {
+          expr: 'F_net = |F₁ − F₂|',
+          desc: 'แรงลัพธ์ (ทิศตรงข้าม)',
+          unit: 'N',
+          vars: [
+            { sym: 'F_net', name: 'แรงลัพธ์ (มีทิศตามแรงที่มีค่ามากกว่า)', unit: 'นิวตัน (N)' },
+            { sym: 'F₁, F₂', name: 'ขนาดแรงย่อย 2 แรงที่กระทำในทิศตรงข้ามกัน', unit: 'นิวตัน (N)' }
+          ],
+          example: 'ชักเย่อ ขวา 30 N ซ้าย 20 N → F_net = |30 − 20| = 10 N ไปทางขวา (ถ้าเท่ากัน F_net = 0 = สมดุล)'
+        },
+        {
+          expr: 'P = ρ × g × h',
+          desc: 'ความดันของเหลว',
+          unit: 'Pa หรือ N/m²',
+          vars: [
+            { sym: 'P', name: 'ความดันของเหลว (Liquid pressure)', unit: 'พาสคัล (Pa) หรือ N/m²' },
+            { sym: 'ρ (โร)', name: 'ความหนาแน่นของของเหลว (Density)', unit: 'kg/m³' },
+            { sym: 'g', name: 'ความเร่งโน้มถ่วงของโลก (≈ 9.8 หรือ 10)', unit: 'm/s²' },
+            { sym: 'h', name: 'ความลึกจากผิวน้ำลงมาถึงจุดที่วัด', unit: 'เมตร (m)' }
+          ],
+          example: 'ยิ่งดำน้ำลึก (h มาก) หรืออยู่ในน้ำทะเลที่หนาแน่นกว่าน้ำจืด (ρ มาก) ความดัน P ยิ่งสูง'
+        },
+        {
+          expr: 'F_B = ρ × V × g',
+          desc: 'แรงพยุง (หลักอาร์คิมีดิส)',
+          unit: 'N',
+          vars: [
+            { sym: 'F_B', name: 'แรงพยุงที่ของเหลวกระทำชี้ขึ้น (Buoyant force)', unit: 'นิวตัน (N)' },
+            { sym: 'ρ (โร)', name: 'ความหนาแน่นของของเหลว (ไม่ใช่ของวัตถุ!)', unit: 'kg/m³' },
+            { sym: 'V', name: 'ปริมาตรส่วนที่จม (= ปริมาตรของเหลวที่ถูกแทนที่)', unit: 'm³' },
+            { sym: 'g', name: 'ความเร่งโน้มถ่วงของโลก (≈ 9.8 หรือ 10)', unit: 'm/s²' }
+          ],
+          example: 'แรงพยุง = น้ำหนักของเหลวที่ถูกแทนที่เสมอ ถ้า F_B เท่ากับน้ำหนักวัตถุ → วัตถุลอยนิ่งได้'
+        },
+        {
+          expr: 'M = F × d',
+          desc: 'โมเมนต์ของแรง',
+          unit: 'N·m',
+          vars: [
+            { sym: 'M', name: 'โมเมนต์ของแรง (Moment / ผลทำให้หมุน)', unit: 'นิวตัน·เมตร (N·m)' },
+            { sym: 'F', name: 'แรงที่กระทำต่อวัตถุ', unit: 'นิวตัน (N)' },
+            { sym: 'd', name: 'ระยะตั้งฉากจากจุดหมุน (Fulcrum) ถึงแนวแรง', unit: 'เมตร (m)' }
+          ],
+          example: 'ออกแรง 20 N ห่างจากจุดหมุน 0.5 m → M = 20 × 0.5 = 10 N·m (ด้ามประแจยาว d มาก จึงออกแรงน้อย)'
+        },
+        {
+          expr: 'Mตาม = Mทวน  (F₁d₁ = F₂d₂)',
+          desc: 'เงื่อนไขคานสมดุล',
+          unit: 'ไม่หมุน',
+          vars: [
+            { sym: 'Mตาม', name: 'ผลรวมโมเมนต์ทิศตามเข็มนาฬิกา (Clockwise)', unit: 'N·m' },
+            { sym: 'Mทวน', name: 'ผลรวมโมเมนต์ทิศทวนเข็มนาฬิกา (Anticlockwise)', unit: 'N·m' },
+            { sym: 'F₁, F₂', name: 'แรงฝั่งซ้ายและขวาของจุดหมุน', unit: 'นิวตัน (N)' },
+            { sym: 'd₁, d₂', name: 'ระยะตั้งฉากจากจุดหมุนถึงแรงแต่ละฝั่ง', unit: 'เมตร (m)' }
+          ],
+          example: 'เด็ก 400 N นั่งห่างจุดหมุน 1 m → อีกฝั่งหนัก 200 N ต้องนั่งห่าง d₂ = (400×1)/200 = 2 m ถึงสมดุล'
+        }
+      ],
+      topics: [
+        {
+          name: '4.1 แรงลัพธ์บนระนาบเดียวกัน (Resultant Force)',
+          points: [
+            '<b>แรง (Force)</b> เป็นปริมาณเวกเตอร์ (มีทั้งขนาดและทิศทาง) หน่วยเป็น <b>นิวตัน (N)</b>',
+            '<b>แรงสมดุล (F_net = 0)</b>: วัตถุจะ <b>อยู่นิ่ง</b> หรือ <b>เคลื่อนที่ด้วยความเร็วคงที่ในแนวตรง</b>',
+            '<b>แรงไม่สมดุล (F_net ≠ 0)</b>: วัตถุจะเปลี่ยนความเร็ว (เร็วขึ้น/ช้าลง) หรือเปลี่ยนทิศทาง'
+          ]
+        },
+        {
+          name: '4.2 ความดันของเหลวและแรงพยุง (Pressure & Buoyancy)',
+          points: [
+            'ความดันของเหลวขึ้นกับ <b>ความลึก (h)</b> และ <b>ความหนาแน่นของเหลว (ρ)</b> ไม่ขึ้นกับรูปร่างภาชนะ (เจาะรูขวดน้ำ: รูล่างสุดน้ำพุ่งไกลสุด)',
+            '<b>ลอย:</b> ρ_วัตถุ &lt; ρ_ของเหลว | <b>ปริ่มน้ำ/ลอยค้าง:</b> ρ_วัตถุ = ρ_ของเหลว | <b>จม:</b> ρ_วัตถุ &gt; ρ_ของเหลว',
+            '<b>เรือดำน้ำ</b> ปรับการลอย/จมด้วย <b>ถังอับเฉา (Ballast tanks)</b>: เติมน้ำเข้า = หนักขึ้น → จม | ไล่น้ำออกด้วยลม = เบาลง → ลอย',
+            '<b>เรือเหล็ก</b> ลอยได้เพราะออกแบบให้มีโพรงอากาศด้านใน ทำให้ความหนาแน่น <b>เฉลี่ย</b> น้อยกว่าน้ำ'
+          ]
+        },
+        {
+          name: '4.3 แรงเสียดทาน (Friction)',
+          points: [
+            'มีทิศ <b>ตรงข้ามกับการเคลื่อนที่</b> เสมอ ช่วยไม่ให้ลื่นล้มและทำให้เบรกรถได้',
+            'ปัจจัยที่มีผล: <b>น้ำหนักกดทับ (แรงปฏิกิริยาตั้งฉาก)</b> และ <b>ชนิด/ความขรุขระของผิวสัมผัส</b> (แทบไม่ขึ้นกับขนาดพื้นที่ผิวสัมผัส)',
+            '<b>แรงเสียดทานสถิต (Static)</b> เกิดตอนวัตถุยังไม่ขยับ (ค่าสูงสุดจะ <b>มากกว่า</b> จลน์) | <b>จลน์ (Kinetic)</b> เกิดตอนกำลังไถล',
+            '<b>ลดแรงเสียดทาน:</b> น้ำมันหล่อลื่น, ล้อ, ตลับลูกปืน, ลดความขรุขระ, ทรงลู่ลม | <b>เพิ่ม:</b> ดอกยาง, พื้นรองเท้ามีลวดลาย, พื้นหยาบ'
+          ]
+        },
+        {
+          name: '4.4 โมเมนต์ของแรง (Moment of Force)',
+          points: [
+            '<b>ระยะ d</b> ต้องวัด <b>ตั้งฉาก</b> จากจุดหมุน (Fulcrum) ไปยังแนวแรงเท่านั้น',
+            'ถ้าแรงผ่านจุดหมุนพอดี (d = 0) → โมเมนต์ M = 0 (ไม่เกิดการหมุน)',
+            'ตัวอย่างการใช้ประโยชน์: ประแจ, ลูกบิดประตู, บานพับประตู (ติดที่จับไกลบานพับ), กระดานหก'
+          ]
+        }
+      ],
+      tableHtml: `
+        <div class="text-[11px] font-extrabold text-sky-800 mb-1">4.5 สรุปเปรียบเทียบสนามพลังธรรมชาติ 3 ชนิด</div>
+        <div class="overflow-x-auto">
+          <table class="summary-mini-table bg-white rounded-xl overflow-hidden">
+            <thead>
+              <tr>
+                <th>ชนิดสนาม</th>
+                <th>กระทำต่ออะไร</th>
+                <th>ลักษณะแรง</th>
+                <th>ข้อควรจำ</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><b>สนามโน้มถ่วง</b></td>
+                <td>วัตถุที่มีมวล</td>
+                <td><b>ดึงดูดอย่างเดียว</b></td>
+                <td>ชี้เข้าสู่ศูนย์กลางโลกเสมอ ยิ่งสูงแรงยิ่งลดลง</td>
+              </tr>
+              <tr>
+                <td><b>สนามแม่เหล็ก</b></td>
+                <td>ขั้วแม่เหล็ก / สารแม่เหล็ก</td>
+                <td>ดูด &amp; ผลัก</td>
+                <td>ขั้วเหมือนกันผลักกัน ขั้วต่างกันดูดกัน (เส้นแรง N → S)</td>
+              </tr>
+              <tr>
+                <td><b>สนามไฟฟ้า</b></td>
+                <td>วัตถุที่มีประจุไฟฟ้า</td>
+                <td>ดูด &amp; ผลัก</td>
+                <td>ประจุเหมือนกันผลักกัน ต่างกันดูดกัน (เช่น ไฟฟ้าสถิต)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      `,
+      tip: 'จุดหลอกบ่อย: แรงพยุงใช้ความหนาแน่นของ "ของเหลว" ไม่ใช่ของวัตถุ และระยะ d ของคานต้องวัดตั้งฉากจากจุดหมุนถึงแนวแรงเสมอ!'
+    },
+    {
+      ch: 5,
+      title: 'บทที่ 5: Motion (การเคลื่อนที่)',
+      badge: '6 ที่ดินบนกระดาน',
+      theme: {
+        border: 'border-emerald-200',
+        activeBorder: 'border-emerald-500',
+        bg: 'bg-emerald-50/60',
+        headerBg: 'bg-gradient-to-r from-emerald-600 to-teal-600',
+        subBg: 'bg-white',
+        tag: 'bg-emerald-100 text-emerald-800',
+        accent: 'text-emerald-700',
+        varBg: 'bg-emerald-50/70'
+      },
+      formulas: [
+        {
+          expr: 'v = s / t',
+          desc: 'อัตราเร็วเฉลี่ย (Speed)',
+          unit: 'm/s',
+          vars: [
+            { sym: 'v', name: 'อัตราเร็วเฉลี่ย (Speed — ปริมาณสเกลาร์)', unit: 'm/s หรือ km/h' },
+            { sym: 's', name: 'ระยะทางรวมทั้งหมดที่เคลื่อนที่จริง (Distance)', unit: 'เมตร (m) หรือ km' },
+            { sym: 't', name: 'เวลาทั้งหมดที่ใช้ในการเคลื่อนที่ (Time)', unit: 'วินาที (s) หรือ h' }
+          ],
+          example: 'เดินไปทางขวา 60 m แล้วย้อนกลับซ้าย 20 m ในเวลา 20 s → ระยะทางรวม s = 80 m → อัตราเร็ว v = 80 / 20 = 4 m/s'
+        },
+        {
+          expr: 'v⃗ = s⃗ / t',
+          desc: 'ความเร็วเฉลี่ย (Velocity)',
+          unit: 'm/s + ทิศ',
+          vars: [
+            { sym: 'v⃗', name: 'ความเร็วเฉลี่ย (Velocity — ปริมาณเวกเตอร์)', unit: 'm/s พร้อมระบุทิศ' },
+            { sym: 's⃗', name: 'การกระจัด (เส้นตรงจากจุดเริ่มต้น → จุดสิ้นสุด)', unit: 'เมตร (m) พร้อมทิศ' },
+            { sym: 't', name: 'เวลาทั้งหมดที่ใช้ในการเคลื่อนที่ (Time)', unit: 'วินาที (s)' }
+          ],
+          example: 'จากตัวอย่างเดิม (ขวา 60 m กลับซ้าย 20 m ใน 20 s) → การกระจัด s⃗ = 40 m ไปทางขวา → v⃗ = 40 / 20 = 2 m/s ไปทางขวา'
+        },
+        {
+          expr: '1 m/s = 3.6 km/h',
+          desc: 'สูตรแปลงหน่วยเร็ว–ช้า',
+          unit: '× 3.6 / ÷ 3.6',
+          vars: [
+            { sym: 'm/s → km/h', name: 'เปลี่ยนจากเมตร/วินาที เป็น กิโลเมตร/ชั่วโมง', unit: 'นำค่าไปคูณ (× 3.6)' },
+            { sym: 'km/h → m/s', name: 'เปลี่ยนจากกิโลเมตร/ชั่วโมง เป็น เมตร/วินาที', unit: 'นำค่าไปหาร (÷ 3.6)' }
+          ],
+          example: 'รถวิ่ง 72 km/h = 72 ÷ 3.6 = 20 m/s | คนวิ่ง 10 m/s = 10 × 3.6 = 36 km/h'
+        }
+      ],
+      topics: [
+        {
+          name: '5.1 ปริมาณสเกลาร์ vs เวกเตอร์ (Scalar & Vector)',
+          points: [
+            '<b>ปริมาณสเกลาร์ (Scalar)</b> — มีเฉพาะ <b>ขนาด</b>: ระยะทาง, อัตราเร็ว, มวล, เวลา, อุณหภูมิ, พลังงาน, งาน, ความหนาแน่น',
+            '<b>ปริมาณเวกเตอร์ (Vector)</b> — มีทั้ง <b>ขนาด + ทิศทาง</b>: การกระจัด, ความเร็ว, ความเร่ง, แรง, น้ำหนัก'
+          ]
+        },
+        {
+          name: '5.2 เทคนิคจำระยะทางและการกระจัดกรณีพิเศษ',
+          points: [
+            'เดิน <b>เส้นตรงทางเดียวไม่ย้อนกลับ</b>: ระยะทาง = ขนาดการกระจัด และอัตราเร็ว = ขนาดความเร็ว',
+            'เดิน <b>วนกลับมาจุดเริ่มต้นพอดี</b>: การกระจัด = <b>0</b> และความเร็วเฉลี่ย = <b>0</b> แต่ระยะทาง ≠ 0',
+            'เดิน <b>ตั้งฉากกัน</b> (เช่น เหนือ 3 m แล้วตะวันออก 4 m): ใช้พีทาโกรัสได้การกระจัด = √(3²+4²) = <b>5 m</b> (ระยะทาง = 7 m)'
+          ]
+        }
+      ],
+      tableHtml: `
+        <div class="text-[11px] font-extrabold text-emerald-800 mb-1">5.3 ตารางเปรียบเทียบกันสับสน (ออกข้อสอบบ่อยมาก!)</div>
+        <div class="overflow-x-auto">
+          <table class="summary-mini-table bg-white rounded-xl overflow-hidden">
+            <thead>
+              <tr>
+                <th>หัวข้อ</th>
+                <th>ระยะทาง / อัตราเร็ว (สเกลาร์)</th>
+                <th>การกระจัด / ความเร็ว (เวกเตอร์)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><b>ความหมาย</b></td>
+                <td>วัดตาม <b>เส้นทางจริงทั้งหมด</b></td>
+                <td>เส้นตรงสั้นสุดจาก <b>จุดเริ่ม → จุดจบ</b></td>
+              </tr>
+              <tr>
+                <td><b>ต้องมีทิศไหม?</b></td>
+                <td>ไม่ต้อง (บอกแค่ขนาด + หน่วย)</td>
+                <td><b>ต้องระบุทิศทางเสมอ</b></td>
+              </tr>
+              <tr>
+                <td><b>เป็น 0 ได้ไหม?</b></td>
+                <td>ไม่ได้ ถ้ามีการเคลื่อนที่</td>
+                <td><b>ได้!</b> ถ้ากลับมาจุดเริ่มต้นเดิม</td>
+              </tr>
+              <tr>
+                <td><b>เปรียบเทียบขนาด</b></td>
+                <td colspan="2">ถ้ามีการเลี้ยวหรือย้อนกลับ: <b>ระยะทาง &gt; การกระจัด</b> และ <b>อัตราเร็ว &gt; ขนาดความเร็ว</b> เสมอ</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      `,
+      tip: 'จำคู่นี้ให้ขึ้นใจ: (ระยะทาง ↔ อัตราเร็ว = สเกลาร์) ส่วน (การกระจัด ↔ ความเร็ว = เวกเตอร์) และอย่าลืมเปลี่ยนหน่วยเวลาก่อนคำนวณ (เช่น นาที → วินาที)!'
+    },
+    {
+      ch: 6,
+      title: 'บทที่ 6: Work and Energy (งานและพลังงาน)',
+      badge: '6 ที่ดินบนกระดาน',
+      theme: {
+        border: 'border-orange-200',
+        activeBorder: 'border-orange-500',
+        bg: 'bg-orange-50/60',
+        headerBg: 'bg-gradient-to-r from-orange-500 to-amber-500',
+        subBg: 'bg-white',
+        tag: 'bg-orange-100 text-orange-800',
+        accent: 'text-orange-700',
+        varBg: 'bg-orange-50/70'
+      },
+      formulas: [
+        {
+          expr: 'W = F × s',
+          desc: 'งาน (Work)',
+          unit: 'J (จูล)',
+          vars: [
+            { sym: 'W', name: 'งานทางฟิสิกส์ (Work)', unit: 'จูล (J) หรือ N·m' },
+            { sym: 'F', name: 'แรงที่อยู่ในแนวเดียว/ขนานกับการเคลื่อนที่', unit: 'นิวตัน (N)' },
+            { sym: 's', name: 'ระยะทางหรือการกระจัดที่วัตถุเคลื่อนที่ตามแนวแรง', unit: 'เมตร (m)' }
+          ],
+          example: 'ลากกล่องไปทางขวาด้วยแรง 50 N ได้ระยะ 4 m → W = 50 × 4 = 200 J (ถ้าถือของเดินแนวราบ → งาน = 0 J)'
+        },
+        {
+          expr: 'P = W / t',
+          desc: 'กำลัง (Power)',
+          unit: 'W (วัตต์)',
+          vars: [
+            { sym: 'P', name: 'กำลัง (Power — อัตราการทำงานต่อ 1 วินาที)', unit: 'วัตต์ (W) หรือ J/s' },
+            { sym: 'W', name: 'งานที่ทำได้ทั้งหมด (Work)', unit: 'จูล (J)' },
+            { sym: 't', name: 'เวลาที่ใช้ทำงานนั้น (Time)', unit: 'วินาที (s)' }
+          ],
+          example: 'ทำงานได้ 600 J ในเวลา 10 s → P = 600 / 10 = 60 W (1 กิโลวัตต์ 1 kW = 1,000 W)'
+        },
+        {
+          expr: 'PE = m × g × h',
+          desc: 'พลังงานศักย์โน้มถ่วง',
+          unit: 'J (จูล)',
+          vars: [
+            { sym: 'PE (หรือ Eₚ)', name: 'พลังงานศักย์โน้มถ่วง (Potential Energy)', unit: 'จูล (J)' },
+            { sym: 'm', name: 'มวลของวัตถุ (Mass)', unit: 'กิโลกรัม (kg)' },
+            { sym: 'g', name: 'ความเร่งโน้มถ่วงของโลก (≈ 9.8 หรือ 10)', unit: 'm/s²' },
+            { sym: 'h', name: 'ความสูงจากระดับอ้างอิง (Height)', unit: 'เมตร (m)' }
+          ],
+          example: 'ลูกบอลมวล 2 kg อยู่สูง 5 m (ใช้ g = 10) → PE = 2 × 10 × 5 = 100 J (ยิ่งสูงยิ่งมี PE มาก)'
+        },
+        {
+          expr: 'KE = ½ × m × v²',
+          desc: 'พลังงานจลน์',
+          unit: 'J (จูล)',
+          vars: [
+            { sym: 'KE (หรือ Eₖ)', name: 'พลังงานจลน์ของวัตถุที่กำลังเคลื่อนที่ (Kinetic Energy)', unit: 'จูล (J)' },
+            { sym: 'm', name: 'มวลของวัตถุ (Mass)', unit: 'กิโลกรัม (kg)' },
+            { sym: 'v', name: 'อัตราเร็วของวัตถุ (Velocity/Speed — อย่าลืมยกกำลังสอง!)', unit: 'm/s' }
+          ],
+          example: 'วัตถุมวล 2 kg เคลื่อนที่ด้วยความเร็ว 4 m/s → KE = ½ × 2 × 4² = 16 J (ถ้าความเร็วเพิ่ม 2 เท่า KE เพิ่ม 4 เท่า!)'
+        },
+        {
+          expr: 'PE₁ + KE₁ = PE₂ + KE₂',
+          desc: 'กฎอนุรักษ์พลังงาน',
+          unit: 'ไม่คิดแรงเสียดทาน',
+          vars: [
+            { sym: 'PE₁, KE₁', name: 'พลังงานศักย์และจลน์ ณ ตำแหน่งเริ่มต้น', unit: 'จูล (J)' },
+            { sym: 'PE₂, KE₂', name: 'พลังงานศักย์และจลน์ ณ ตำแหน่งปลายทาง', unit: 'จูล (J)' }
+          ],
+          example: 'ปล่อยลูกบอลจากที่สูง (PE=100, KE=0) พอตกถึงพื้นต่ำสุดพลังงานเปลี่ยนรูปหมด → PE=0, KE=100 J'
+        }
+      ],
+      topics: [
+        {
+          name: '6.1 เงื่อนไขสำคัญ: เมื่อไรที่งานทางฟิสิกส์เป็น 0?',
+          points: [
+            '① ออกแรงดันแต่ <b>วัตถุไม่ขยับ</b> (s = 0) เช่น ออกแรงผลักกำแพงจนเหนื่อย → W = 0 J',
+            '② วัตถุเคลื่อนที่เองโดย <b>ไม่มีแรงกระทำ</b> (F = 0) → W = 0 J',
+            '③ แรงกระทำ <b>ตั้งฉาก (90°)</b> กับทิศการเคลื่อนที่ เช่น ถือกระเป๋าเดินไปข้างหน้าแนวราบ → W = 0 J',
+            '<b>กำลัง (P):</b> ทำงานเท่ากันแต่คนที่ใช้เวลาน้อยกว่า จะมีกำลังมากกว่าเสมอ'
+          ]
+        },
+        {
+          name: '6.3 พลังงานศักย์ยืดหยุ่น & การเปลี่ยนรูปพลังงาน',
+          points: [
+            '<b>พลังงานศักย์ยืดหยุ่น (Elastic PE)</b>: เก็บอยู่ในสปริงหรือหนังยางที่ถูกยืด/กดทับ',
+            '<b>ลูกตุ้มแกว่ง:</b> จุดสูงสุด = <b>PE มากสุด, KE = 0</b> | จุดต่ำสุด (กลาง) = <b>KE มากสุด, PE ต่ำสุด</b>',
+            '<b>ตัวอย่างอื่น:</b> ลูกบอลกลิ้งลงทางลาด (PE → KE) • ดีดหนังสติ๊ก (Elastic PE → KE) • เขื่อนผลิตไฟฟ้า (PE → KE → ไฟฟ้า)'
+          ]
+        }
+      ],
+      tableHtml: `
+        <div class="text-[11px] font-extrabold text-orange-800 mb-1">6.2 สรุปเครื่องกลอย่างง่าย 6 ชนิด (Simple Machines)</div>
+        <div class="overflow-x-auto">
+          <table class="summary-mini-table bg-white rounded-xl overflow-hidden">
+            <thead>
+              <tr>
+                <th>เครื่องกล</th>
+                <th>หลักการ / ข้อควรจำ</th>
+                <th>ตัวอย่างใกล้ตัว</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><b>คานอันดับ 1</b></td>
+                <td><b>จุดหมุน (F)</b> อยู่ตรงกลาง</td>
+                <td>กรรไกร, คีม, กระดานหก, ชะแลง</td>
+              </tr>
+              <tr>
+                <td><b>คานอันดับ 2</b></td>
+                <td><b>แรงต้าน (L)</b> อยู่ตรงกลาง (ผ่อนแรงเสมอ)</td>
+                <td>รถเข็นทราย, ที่เปิดขวด, ที่บีบมะนาว, ที่ตัดกระดาษ</td>
+              </tr>
+              <tr>
+                <td><b>คานอันดับ 3</b></td>
+                <td><b>แรงพยายาม (E)</b> อยู่ตรงกลาง (ไม่ผ่อนแรง แต่คล่อง)</td>
+                <td>แหนบ, ตะเกียบ, ไม้กวาด, เบ็ดตกปลา, แขนคน</td>
+              </tr>
+              <tr>
+                <td><b>รอก (Pulley)</b></td>
+                <td>เดี่ยวตายตัว = <b>ไม่ผ่อนแรง</b> (เปลี่ยนทิศ) | เดี่ยวเคลื่อนที่ = <b>ผ่อนแรงครึ่งหนึ่ง</b></td>
+                <td>เสาธง, รอกดึงน้ำบ่อ, เครนก่อสร้าง</td>
+              </tr>
+              <tr>
+                <td><b>พื้นเอียง</b></td>
+                <td>ยิ่ง <b>ยาว/ลาดน้อย</b> ยิ่งออกแรงน้อย (แต่งานเท่าเดิม)</td>
+                <td>ทางลาดรถเข็น, บันได, สะพานลาด</td>
+              </tr>
+              <tr>
+                <td><b>ลิ่ม • สกรู • ล้อและเพลา</b></td>
+                <td>ลิ่ม = แยกวัตถุ | สกรู = หมุนเป็นแรงกด | ล้อและเพลา = รัศมีล้อ &gt; เพลา</td>
+                <td>ขวาน/มีด • นอต/แม่แรง • พวงมาลัย/ลูกบิดประตู</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      `,
+      tip: 'ท่องคาน 3 อันดับง่ายๆ: "1-F, 2-L, 3-E" (ดูว่าอะไรอยู่ตรงกลาง) ส่วน KE อย่าลืมยกกำลังสองที่ v และถือของเดินแนวราบ W = 0 เสมอ!'
+    }
+  ];
+
+  let summaryFilter = 'all';
+
+  function buildSummaryCardsHtml(filter) {
+    const items = filter === 'all' ? STUDY_SUMMARY : STUDY_SUMMARY.filter(x => String(x.ch) === String(filter));
+    return items.map(s => `
+      <div class="rounded-2xl border ${s.theme.border} ${s.theme.bg} overflow-hidden shadow-sm">
+        <div class="${s.theme.headerBg} px-4 py-2.5 text-white flex flex-wrap items-center justify-between gap-2">
+          <div class="font-extrabold text-sm sm:text-base">${s.title}</div>
+          <span class="px-2.5 py-0.5 rounded-full bg-white/20 text-[11px] font-bold">${s.badge}</span>
+        </div>
+        <div class="p-3.5 sm:p-4 space-y-3">
+          <div>
+            <div class="flex flex-wrap items-center justify-between gap-1 mb-1.5">
+              <div class="text-[11px] font-extrabold ${s.theme.accent} uppercase tracking-wide">สูตรสำคัญ (กดที่สูตรเพื่อดูว่าแต่ละตัวแทนอะไร)</div>
+              <span class="text-[10px] font-bold text-slate-400">คลิกได้ทุกการ์ด ▼</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 items-start">
+              ${s.formulas.map(f => `
+                <div class="formula-card border ${s.theme.border}" data-formula-card>
+                  <button type="button" class="w-full p-2.5 text-left flex flex-col gap-1.5" data-formula-toggle>
+                    <div class="flex items-center justify-between gap-2 w-full">
+                      <span class="formula-chip">${f.expr}</span>
+                      <span class="text-[10px] font-bold ${s.theme.accent} whitespace-nowrap">ตัวแปร <span class="formula-toggle-chevron">▼</span></span>
+                    </div>
+                    <div class="flex items-center justify-between gap-2 text-[11px] w-full">
+                      <span class="font-semibold text-slate-700">${f.desc}</span>
+                      <span class="text-slate-400 font-bold whitespace-nowrap">${f.unit}</span>
+                    </div>
+                  </button>
+                  <div class="formula-detail border-t ${s.theme.border} ${s.theme.varBg} px-3 py-2.5 rounded-b-[13px] space-y-2">
+                    <div class="space-y-1">
+                      ${f.vars.map(v => `
+                        <div class="flex items-start justify-between gap-2 text-[11px]">
+                          <div class="min-w-0">
+                            <span class="inline-block font-extrabold text-slate-900 bg-white border ${s.theme.border} rounded px-1.5 py-0.5 mr-1 font-mono text-[10.5px]">${v.sym}</span>
+                            <span class="text-slate-700 font-medium">${v.name}</span>
+                          </div>
+                          <span class="text-[10px] font-bold text-slate-500 whitespace-nowrap shrink-0 mt-0.5">${v.unit}</span>
+                        </div>
+                      `).join('')}
+                    </div>
+                    <div class="bg-white/90 border border-dashed ${s.theme.border} rounded-lg px-2.5 py-1.5 text-[10.5px] text-slate-600 leading-relaxed">
+                      <b class="text-slate-800">ตัวอย่าง:</b> ${f.example}
+                    </div>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            ${s.topics.map(t => `
+              <div class="${s.theme.subBg} rounded-xl border ${s.theme.border} p-3 space-y-1">
+                <div class="text-xs font-extrabold text-slate-800">${t.name}</div>
+                <ul class="list-disc list-inside space-y-1 text-[11.5px] leading-relaxed text-slate-600">
+                  ${t.points.map(pt => `<li>${pt}</li>`).join('')}
+                </ul>
+              </div>
+            `).join('')}
+          </div>
+
+          ${s.tableHtml || ''}
+
+          <div class="rounded-xl ${s.theme.tag} px-3 py-2 text-[11.5px] font-semibold">
+            ⚠️ ${s.tip}
+          </div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function wireFormulaToggles(rootEl) {
+    if (!rootEl) return;
+    rootEl.querySelectorAll('[data-formula-toggle]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const card = btn.closest('[data-formula-card]');
+        if (!card) return;
+        card.classList.toggle('is-open');
+      });
+    });
+  }
+
+  function renderSummaryPanel() {
+    const container = document.getElementById('summary-cards-container');
+    if (container) {
+      container.innerHTML = buildSummaryCardsHtml(summaryFilter);
+      wireFormulaToggles(container);
+    }
+    document.querySelectorAll('#summary-filter-bar .summary-pill').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.ch === String(summaryFilter));
+    });
+  }
+
+  function switchStartTab(tabName) {
+    const isSummary = tabName === 'summary';
+    const sumPanel = document.getElementById('summary-tab-panel');
+    const setPanel = document.getElementById('setup-tab-panel');
+    const sumBtn = document.getElementById('tab-summary-btn');
+    const setBtn = document.getElementById('tab-setup-btn');
+    if (!sumPanel || !setPanel) return;
+
+    sumPanel.classList.toggle('hidden', !isSummary);
+    setPanel.classList.toggle('hidden', isSummary);
+
+    sumBtn.className = `start-tab-btn px-4 py-2.5 rounded-t-2xl text-xs sm:text-sm border border-b-0 ${isSummary ? 'font-extrabold border-slate-200 bg-white text-slate-900 shadow-sm' : 'font-bold border-transparent bg-transparent text-slate-500 hover:text-slate-800'}`;
+    setBtn.className = `start-tab-btn px-4 py-2.5 rounded-t-2xl text-xs sm:text-sm border border-b-0 ${!isSummary ? 'font-extrabold border-slate-200 bg-white text-slate-900 shadow-sm' : 'font-bold border-transparent bg-transparent text-slate-500 hover:text-slate-800'}`;
+  }
+
+  function openCheatSheetModal() {
+    let modalFilter = 'all';
+    const draw = () => {
+      showModal(`
+        <div class="p-4 sm:p-5 space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h3 class="font-extrabold text-base sm:text-lg text-slate-900">📖 โพยสรุปเนื้อหา & สูตร (บท 4–6)</h3>
+              <p class="text-[11px] text-slate-500">กดที่การ์ดสูตรเพื่อดูว่าตัวแปรแต่ละตัวแทนอะไร • ดูได้ไม่เสียเทิร์น</p>
+            </div>
+            <button id="cs-close" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold">✕</button>
+          </div>
+          <div class="flex flex-wrap gap-1.5" id="cs-filter-bar">
+            <button type="button" data-ch="all" class="summary-pill ${modalFilter === 'all' ? 'active' : ''} px-2.5 py-1 rounded-full border border-slate-200 text-[11px] font-bold bg-white text-slate-700">ทั้งหมด</button>
+            <button type="button" data-ch="4" class="summary-pill ${modalFilter === '4' ? 'active' : ''} px-2.5 py-1 rounded-full border border-sky-200 text-[11px] font-bold bg-sky-50 text-sky-700">บท 4</button>
+            <button type="button" data-ch="5" class="summary-pill ${modalFilter === '5' ? 'active' : ''} px-2.5 py-1 rounded-full border border-emerald-200 text-[11px] font-bold bg-emerald-50 text-emerald-700">บท 5</button>
+            <button type="button" data-ch="6" class="summary-pill ${modalFilter === '6' ? 'active' : ''} px-2.5 py-1 rounded-full border border-orange-200 text-[11px] font-bold bg-orange-50 text-orange-700">บท 6</button>
+          </div>
+          <div id="cs-cards-wrap" class="space-y-3 max-h-[62vh] overflow-y-auto pr-1">
+            ${buildSummaryCardsHtml(modalFilter)}
+          </div>
+          <button id="cs-ok" class="btn-primary w-full py-2.5 text-sm">กลับไปเล่นต่อ</button>
+        </div>
+      `);
+      wireFormulaToggles(document.getElementById('cs-cards-wrap'));
+      document.getElementById('cs-close').addEventListener('click', closeModal);
+      document.getElementById('cs-ok').addEventListener('click', closeModal);
+      document.querySelectorAll('#cs-filter-bar .summary-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          modalFilter = btn.dataset.ch;
+          draw();
+        });
+      });
+    };
+    draw();
+  }
+
+  document.getElementById('tab-summary-btn').addEventListener('click', () => switchStartTab('summary'));
+  document.getElementById('tab-setup-btn').addEventListener('click', () => switchStartTab('setup'));
+  document.getElementById('go-to-setup-btn').addEventListener('click', () => switchStartTab('setup'));
+  document.getElementById('go-to-online-btn')?.addEventListener('click', () => {
+    switchStartTab('setup');
+    document.getElementById('online-lobby-panel')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+  document.getElementById('cheatsheet-btn').addEventListener('click', openCheatSheetModal);
+  document.querySelectorAll('#summary-filter-bar .summary-pill').forEach(btn => {
+    btn.addEventListener('click', () => {
+      summaryFilter = btn.dataset.ch;
+      renderSummaryPanel();
+    });
+  });
+  renderSummaryPanel();
+
+})();
+</script>
+</body>
+</html>
