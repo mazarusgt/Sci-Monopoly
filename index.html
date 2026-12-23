@@ -383,6 +383,7 @@
 
       <div class="pt-2 border-t border-slate-100 flex flex-col sm:flex-row gap-2.5 items-center justify-between">
         <div class="text-xs text-slate-500 font-medium">💡 ระหว่างเล่นสามารถกดปุ่ม <b>📖 โพยสูตร</b> ด้านบนเพื่อกลับมาเปิดดูได้ตลอด</div>
+        <button id="go-to-online-btn" type="button" class="w-full sm:w-auto px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-sm shadow-sm">🌐 สร้าง / เข้าห้องเล่นกับเพื่อน</button>
         <button id="go-to-setup-btn" type="button" class="btn-primary w-full sm:w-auto px-7 py-3 text-sm sm:text-base">
           เข้าใจแล้ว ไปตั้งค่า & เริ่มเกม →
         </button>
@@ -447,7 +448,7 @@
       </div>
 
       <!-- ONLINE ROOM LOBBY -->
-      <div id="online-lobby-panel" class="hidden rounded-2xl border-2 border-indigo-200 bg-indigo-50/70 p-4 space-y-3">
+      <div id="online-lobby-panel" class="rounded-2xl border-2 border-indigo-300 bg-indigo-50/80 p-4 space-y-3 shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <div class="text-sm font-extrabold text-indigo-900">🌐 ห้องเล่นออนไลน์กับเพื่อน (P2P Room)</div>
@@ -891,6 +892,12 @@
       const peer = new Peer(`physm2-${code}`);
       net.peer = peer;
       peer.on('open', () => {
+        setupMode = 'online';
+        document.querySelectorAll('.mode-btn').forEach(b => {
+          const a = b.dataset.mode === 'online';
+          b.className = `mode-btn p-2 rounded-xl border-2 font-bold text-xs ${a ? 'border-sky-600 bg-sky-50 text-sky-800' : 'border-slate-200 bg-white text-slate-700'}`;
+        });
+        document.getElementById('start-game-btn').textContent = 'เริ่มเกมออนไลน์ (เฉพาะคนสร้างห้อง) 🌐';
         net.roomCode = code;
         net.isHost = true;
         net.myIdx = 0;
@@ -930,6 +937,13 @@
         const conn = peer.connect(`physm2-${code}`, { reliable: true });
         net.conn = conn;
         conn.on('open', () => {
+          setupMode = 'online';
+          document.querySelectorAll('.mode-btn').forEach(b => {
+            const a = b.dataset.mode === 'online';
+            b.className = `mode-btn p-2 rounded-xl border-2 font-bold text-xs ${a ? 'border-sky-600 bg-sky-50 text-sky-800' : 'border-slate-200 bg-white text-slate-700'}`;
+          });
+          document.getElementById('start-game-btn').textContent = 'รอหัวหน้าห้องกดเริ่มเกม 🌐';
+          document.getElementById('start-game-btn').disabled = true;
           net.roomCode = code;
           net.isHost = false;
           net.myIdx = 1;
@@ -983,7 +997,7 @@
       document.getElementById('p2-name').value = setupMode === 'bot' ? 'บอทฟิสิกส์' : 'ผู้เล่น 2';
       const lobby = document.getElementById('online-lobby-panel');
       const p2Card = document.getElementById('p2-name').closest('.p-3\.5');
-      if (lobby) lobby.classList.toggle('hidden', setupMode !== 'online');
+      if (lobby) lobby.classList.remove('hidden');
       if (p2Card) p2Card.classList.toggle('hidden', setupMode === 'online');
       const startBtn = document.getElementById('start-game-btn');
       if (startBtn) {
@@ -3214,6 +3228,10 @@
   document.getElementById('tab-summary-btn').addEventListener('click', () => switchStartTab('summary'));
   document.getElementById('tab-setup-btn').addEventListener('click', () => switchStartTab('setup'));
   document.getElementById('go-to-setup-btn').addEventListener('click', () => switchStartTab('setup'));
+  document.getElementById('go-to-online-btn')?.addEventListener('click', () => {
+    switchStartTab('setup');
+    document.getElementById('online-lobby-panel')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
   document.getElementById('cheatsheet-btn').addEventListener('click', openCheatSheetModal);
   document.querySelectorAll('#summary-filter-bar .summary-pill').forEach(btn => {
     btn.addEventListener('click', () => {
