@@ -336,6 +336,87 @@
       animation: fadeSlideDown 0.25s ease-out;
     }
 
+  
+    /* ---- POLISHED BOARD TYPOGRAPHY & ICONS ---- */
+    .board-grid {
+      gap: 7px !important;
+      max-width: 900px !important;
+    }
+    .tile {
+      border-radius: 14px !important;
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.08) !important;
+    }
+    .tile-band {
+      height: 10px !important;
+    }
+    .tile-body {
+      padding: 4px 5px 5px !important;
+      gap: 3px !important;
+      justify-content: center !important;
+    }
+    .tile-svg-badge {
+      width: 30px;
+      height: 30px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .tile-svg-badge svg {
+      width: 19px;
+      height: 19px;
+      display: block;
+    }
+    .tile-name {
+      font-size: 11.5px !important;
+      font-weight: 800 !important;
+      line-height: 1.18 !important;
+      letter-spacing: -0.01em;
+      color: #0f172a !important;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .tile-price {
+      font-size: 10.5px !important;
+      font-weight: 800 !important;
+      line-height: 1 !important;
+      padding: 2px 6px !important;
+      border-radius: 999px;
+      background: #f1f5f9;
+      color: #334155 !important;
+      border: 1px solid #e2e8f0;
+    }
+    .tile-price.is-rent {
+      background: #fef3c7;
+      color: #92400e !important;
+      border-color: #fcd34d;
+    }
+    .houses-row {
+      min-height: 11px;
+      font-size: 9.5px;
+      font-weight: 800;
+      color: #15803d;
+      line-height: 1;
+    }
+    .token {
+      width: 22px !important;
+      height: 22px !important;
+      font-size: 11px !important;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.28) !important;
+    }
+    @media (max-width: 720px) {
+      .board-grid { gap: 4px !important; min-height: 540px !important; }
+      .tile { border-radius: 10px !important; }
+      .tile-svg-badge { width: 22px; height: 22px; border-radius: 7px; }
+      .tile-svg-badge svg { width: 14px; height: 14px; }
+      .tile-name { font-size: 9px !important; line-height: 1.12 !important; }
+      .tile-price { font-size: 8.5px !important; padding: 1.5px 4px !important; }
+      .token { width: 17px !important; height: 17px !important; font-size: 9px !important; }
+    }
+
   </style>
 </head>
 <body class="p-2.5 sm:p-4">
@@ -447,6 +528,20 @@
         </div>
       </div>
 
+      <!-- EXTRA LOCAL PLAYERS (PvP 2–6 PLAYERS) -->
+      <div id="extra-players-panel" class="rounded-2xl border-2 border-emerald-300 bg-emerald-50/80 p-4 space-y-3 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="text-sm font-extrabold text-emerald-900">👥 ผู้เล่นในโหมดจอเดียว (เพิ่มได้สูงสุด 6 คน)</div>
+            <div class="text-[11px] text-emerald-700">กดปุ่มเพิ่มผู้เล่นเพื่อเล่นพร้อมเพื่อนบนจอเดียวกันได้เลย</div>
+          </div>
+          <button id="add-player-btn" type="button" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-sm">
+            ➕ เพิ่มผู้เล่น
+          </button>
+        </div>
+        <div id="extra-players-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+      </div>
+
       <!-- ONLINE ROOM LOBBY -->
       <div id="online-lobby-panel" class="rounded-2xl border-2 border-indigo-300 bg-indigo-50/80 p-4 space-y-3 shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -491,7 +586,7 @@
   </div>
 
   <!-- GAME SCREEN -->
-  <div id="game-screen" class="hidden max-w-7xl mx-auto">
+  <div id="game-screen" class="hidden max-w-[1440px] mx-auto">
     <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5 bg-white/95 backdrop-blur border border-slate-200 rounded-2xl px-4 py-2 shadow-sm">
       <div class="flex items-center gap-2">
         <span class="text-xl">🎲</span>
@@ -511,11 +606,11 @@
 
     <div id="global-event-banner" class="hidden mb-2.5 px-4 py-2 rounded-2xl border-2 text-xs sm:text-sm font-extrabold flex items-center justify-between gap-2 shadow-sm event-banner-anim"></div>
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
-      <div class="lg:col-span-8">
+      <div class="lg:col-span-9">
         <div id="board" class="board-grid"></div>
       </div>
 
-      <div class="lg:col-span-4 space-y-3">
+      <div class="lg:col-span-3 space-y-3">
         <div id="players-panel" class="space-y-2"></div>
 
         <div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm">
@@ -982,6 +1077,70 @@
   // ---------------- STATE ----------------
   let setupMode = 'bot';
   let setupRounds = 15;
+  const EXTRA_COLORS = [
+    { hex: '#059669', name: 'สีเขียว', bg: 'bg-emerald-50/80', border: 'border-emerald-200', text: 'text-emerald-800' },
+    { hex: '#d97706', name: 'สีส้ม', bg: 'bg-amber-50/80', border: 'border-amber-200', text: 'text-amber-800' },
+    { hex: '#7c3aed', name: 'สีม่วง', bg: 'bg-violet-50/80', border: 'border-violet-200', text: 'text-violet-800' },
+    { hex: '#0891b2', name: 'สีฟ้าคราม', bg: 'bg-cyan-50/80', border: 'border-cyan-200', text: 'text-cyan-800' }
+  ];
+  let extraPlayers = [];
+
+  function renderExtraPlayers() {
+    const list = document.getElementById('extra-players-list');
+    const addBtn = document.getElementById('add-player-btn');
+    if (!list) return;
+    if (addBtn) {
+      addBtn.disabled = extraPlayers.length >= 4;
+      addBtn.textContent = extraPlayers.length >= 4 ? 'ครบ 6 คนแล้ว' : `➕ เพิ่มผู้เล่น (${extraPlayers.length + 2}/6)`;
+    }
+    list.innerHTML = extraPlayers.map((ep, i) => {
+      const c = EXTRA_COLORS[i % EXTRA_COLORS.length];
+      const num = i + 3;
+      return `
+        <div class="p-3 rounded-2xl ${c.bg} border ${c.border} space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold ${c.text}">ผู้เล่น ${num} (${c.name})</span>
+            <button type="button" data-rm-ep="${i}" class="px-2 py-0.5 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 text-[10px] font-extrabold">ลบ</button>
+          </div>
+          <input type="text" data-ep-name="${i}" value="${ep.name}" maxlength="14" class="w-full px-3 py-1.5 rounded-xl border border-slate-300 text-sm font-bold bg-white" />
+          <select data-ep-role="${i}" class="w-full px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-semibold bg-white">
+            <option value="force" ${ep.role === 'force' ? 'selected' : ''}>🛡️ สายแรง (เริ่ม +$150, ซื้อบท 4 ลด 15%)</option>
+            <option value="motion" ${ep.role === 'motion' ? 'selected' : ''}>🚄 สายความเร็ว (ผ่าน GO รับ $380)</option>
+            <option value="energy" ${ep.role === 'energy' ? 'selected' : ''}>⚡ สายพลังงาน (อัปเกรดบ้านลด 20%)</option>
+          </select>
+        </div>
+      `;
+    }).join('');
+    list.querySelectorAll('[data-ep-name]').forEach(inp => {
+      inp.addEventListener('input', () => { extraPlayers[Number(inp.dataset.epName)].name = inp.value; });
+    });
+    list.querySelectorAll('[data-ep-role]').forEach(sel => {
+      sel.addEventListener('change', () => { extraPlayers[Number(sel.dataset.epRole)].role = sel.value; });
+    });
+    list.querySelectorAll('[data-rm-ep]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        extraPlayers.splice(Number(btn.dataset.rmEp), 1);
+        renderExtraPlayers();
+      });
+    });
+  }
+
+  document.getElementById('add-player-btn')?.addEventListener('click', () => {
+    if (setupMode !== 'pvp') {
+      setupMode = 'pvp';
+      document.querySelectorAll('.mode-btn').forEach(b => {
+        const a = b.dataset.mode === 'pvp';
+        b.className = `mode-btn p-2 rounded-xl border-2 font-bold text-xs ${a ? 'border-sky-600 bg-sky-50 text-sky-800' : 'border-slate-200 bg-white text-slate-700'}`;
+      });
+      document.getElementById('p2-name').value = 'ผู้เล่น 2';
+    }
+    if (extraPlayers.length >= 4) return;
+    const roles = ['force', 'motion', 'energy'];
+    const num = extraPlayers.length + 3;
+    extraPlayers.push({ name: `ผู้เล่น ${num}`, role: roles[(num - 1) % 3] });
+    renderExtraPlayers();
+  });
+  renderExtraPlayers();
   let state = null;
   let activeTimer = null;
 
@@ -999,6 +1158,8 @@
       const p2Card = document.getElementById('p2-name').closest('.p-3\.5');
       if (lobby) lobby.classList.remove('hidden');
       if (p2Card) p2Card.classList.toggle('hidden', setupMode === 'online');
+      const extraPanel = document.getElementById('extra-players-panel');
+      if (extraPanel) extraPanel.classList.toggle('hidden', setupMode === 'online');
       const startBtn = document.getElementById('start-game-btn');
       if (startBtn) {
         startBtn.textContent = setupMode === 'online' ? 'เริ่มเกมออนไลน์ (เฉพาะคนสร้างห้อง) 🌐' : 'เริ่มเกมกระดานใหญ่ 24 ช่อง 🎲';
@@ -1047,7 +1208,23 @@
       boostActive: false,
       players: [
         { idx: 0, name: p1Name, role: p1Role, cash: 1800 + (p1Role === 'force' ? 150 : 0), pos: 0, color: '#0284c7', isBot: false, stuck: 0, badge: '1', streak: 0, items: { boost: 0, shield: 0, oil: 0 }, mission: null, missionDone: false, maxStreak: 0 },
-        { idx: 1, name: p2Name, role: p2Role, cash: 1800 + (p2Role === 'force' ? 150 : 0), pos: 0, color: '#e11d48', isBot: setupMode === 'bot', badge: setupMode === 'bot' ? 'B' : '2', streak: 0, items: { boost: 0, shield: 0, oil: 0 }, mission: null, missionDone: false, maxStreak: 0 }
+        { idx: 1, name: p2Name, role: p2Role, cash: 1800 + (p2Role === 'force' ? 150 : 0), pos: 0, color: '#e11d48', isBot: setupMode === 'bot', badge: setupMode === 'bot' ? 'B' : '2', streak: 0, items: { boost: 0, shield: 0, oil: 0 }, mission: null, missionDone: false, maxStreak: 0 },
+        ...(setupMode === 'pvp' ? extraPlayers.map((ep, i) => ({
+          idx: i + 2,
+          name: (ep.name || '').trim() || `ผู้เล่น ${i + 3}`,
+          role: ep.role || 'force',
+          cash: 1800 + (ep.role === 'force' ? 150 : 0),
+          pos: 0,
+          color: EXTRA_COLORS[i % EXTRA_COLORS.length].hex,
+          isBot: false,
+          stuck: 0,
+          badge: String(i + 3),
+          streak: 0,
+          items: { boost: 0, shield: 0, oil: 0 },
+          mission: null,
+          missionDone: false,
+          maxStreak: 0
+        })) : [])
       ],
       owners: {}, houses: {},
       globalEvent: null,
@@ -1172,15 +1349,16 @@
   function renderZones() {
     document.getElementById('zone-progress').innerHTML = [4, 5, 6].map(ch => {
       const m = CH_META[ch];
-      const p0 = getZoneCount(0, ch), p1 = getZoneCount(1, ch);
-      const badge = p0 >= 6 ? `👑 ${state.players[0].name} ×2` : p1 >= 6 ? `👑 ${state.players[1].name} ×2` :
-        p0 >= 3 ? `${state.players[0].name} ×1.5` : p1 >= 3 ? `${state.players[1].name} ×1.5` : '';
+      const counts = state.players.map(p => ({ p, c: getZoneCount(p.idx, ch) }));
+      const leader = [...counts].sort((a, b) => b.c - a.c)[0];
+      const badge = leader.c >= 6 ? `👑 ${leader.p.name} ×2` : leader.c >= 3 ? `${leader.p.name} ×1.5` : '';
+      const countLine = counts.map(x => `<span style="color:${x.p.color}">${x.c}</span>`).join('/');
       return `
         <div class="flex items-center justify-between px-2.5 py-1.5 rounded-xl border ${m.border} ${m.bg} ${m.text} font-bold">
           <span>${m.label}</span>
           <span>
             ${badge ? `<span class="mr-1.5">${badge}</span>` : ''}
-            <span class="text-sky-700">${p0}</span>/<span class="text-rose-600">${p1}</span> (6)
+            ${countLine} (6)
           </span>
         </div>
       `;
@@ -1221,6 +1399,45 @@
       btn.addEventListener('click', () => kickPlayerInGame(Number(btn.dataset.kickGame)));
     });
   }
+
+  function getTileSvgIcon(tile) {
+    // Clean game-icon style inline SVGs (never break offline!)
+    const s = 'fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"';
+    if (tile.type === 'go') {
+      return { bg: '#dcfce7', color: '#15803d', svg: `<svg viewBox="0 0 24 24" ${s}><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>` };
+    }
+    if (tile.type === 'friction') {
+      return { bg: '#ffe4e6', color: '#be123c', svg: `<svg viewBox="0 0 24 24" ${s}><polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86 7.86 2"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>` };
+    }
+    if (tile.type === 'chance') {
+      return { bg: '#ede9fe', color: '#6d28d9', svg: `<svg viewBox="0 0 24 24" ${s}><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M12 8l1.2 2.6L16 11.8l-2.8 1.2L12 15.6l-1.2-2.6L8 11.8l2.8-1.2z"/></svg>` };
+    }
+    const label = (tile.short || tile.name || '').toLowerCase();
+    if (tile.chapter === 4) {
+      if (label.includes('เรือ') || label.includes('ลอย') || label.includes('ความดัน') || label.includes('พยุง')) {
+        return { bg: '#e0f2fe', color: '#0369a1', svg: `<svg viewBox="0 0 24 24" ${s}><circle cx="12" cy="5" r="3"/><line x1="12" y1="22" x2="12" y2="8"/><path d="M5 12H2a10 10 0 0 0 20 0h-3"/></svg>` };
+      }
+      if (label.includes('คาน') || label.includes('โมเมนต์') || label.includes('สมดุล')) {
+        return { bg: '#e0f2fe', color: '#0369a1', svg: `<svg viewBox="0 0 24 24" ${s}><path d="M12 3v18"/><path d="M5 7h14"/><path d="M3 14l2-7 2 7a2 2 0 0 1-4 0z"/><path d="M17 14l2-7 2 7a2 2 0 0 1-4 0z"/></svg>` };
+      }
+      if (label.includes('แม่เหล็ก') || label.includes('สนาม')) {
+        return { bg: '#e0e7ff', color: '#4338ca', svg: `<svg viewBox="0 0 24 24" ${s}><path d="M6 15v-5a6 6 0 1 1 12 0v5"/><path d="M6 15h4v4H6z"/><path d="M14 15h4v4h-4z"/></svg>` };
+      }
+      return { bg: '#e0f2fe', color: '#0284c7', svg: `<svg viewBox="0 0 24 24" ${s}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>` };
+    }
+    if (tile.chapter === 5) {
+      if (label.includes('ระยะ') || label.includes('กระจัด') || label.includes('เวกเตอร์')) {
+        return { bg: '#d1fae5', color: '#047857', svg: `<svg viewBox="0 0 24 24" ${s}><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg>` };
+      }
+      return { bg: '#d1fae5', color: '#059669', svg: `<svg viewBox="0 0 24 24" ${s}><path d="M12 14l4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>` };
+    }
+    // chapter 6
+    if (label.includes('รอก') || label.includes('เครื่องกล') || label.includes('เฟือง') || label.includes('ล้อ')) {
+      return { bg: '#ffedd5', color: '#c2410c', svg: `<svg viewBox="0 0 24 24" ${s}><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>` };
+    }
+    return { bg: '#ffedd5', color: '#ea580c', svg: `<svg viewBox="0 0 24 24" ${s}><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>` };
+  }
+
   function renderBoard() {
     const board = document.getElementById('board');
     const cur = state.players[state.turnIndex];
@@ -1232,7 +1449,7 @@
       const h = state.houses[tile.id] || 0;
       const mult = tile.chapter && ownerIdx !== undefined ? getZoneMult(ownerIdx, tile.chapter) : 1;
       const tokens = state.players.filter(p => p.pos === tile.id).map(p => `<div class="token" style="background:${p.color}">${p.badge}</div>`).join('');
-      const housesHtml = h > 0 ? Array.from({ length: h }, () => '🏠').join('') : '';
+      const housesHtml = h > 0 ? `🏠×${h}` : '';
 
       let cls = '';
       if (tile.type === 'go') cls = 'tile-corner go-tile';
@@ -1246,11 +1463,11 @@
           ${owner ? `<span class="owner-dot" style="background:${owner.color}"></span>` : ''}
           ${mult >= 2 ? `<span class="monopoly-crown">👑</span>` : ''}
           <div class="tile-body">
-            <div class="tile-icon">${tile.icon}</div>
+            ${(() => { const ic = getTileSvgIcon(tile); return `<div class="tile-svg-badge" style="background:${ic.bg};color:${ic.color}">${ic.svg}</div>`; })()}
             <div class="tile-name">${tile.short}</div>
             ${tile.type === 'prop'
-              ? `<div class="houses-row">${housesHtml}</div><div class="tile-price">${owner ? `$${getRent(tile)}${mult>1?`×${mult}`:''}` : `$${tile.price}`}</div>`
-              : `<div class="tile-price text-[8px] text-slate-600">${tile.type === 'go' ? '+$300' : tile.type === 'friction' ? 'หยุด 1 ตา' : 'พลิกการ์ด'}</div>`
+              ? `${housesHtml ? `<div class="houses-row">${housesHtml}</div>` : ''}<div class="tile-price ${owner ? 'is-rent' : ''}">${owner ? `$${getRent(tile)}${mult>1?`×${mult}`:''}` : `$${tile.price}`}</div>`
+              : `<div class="tile-price">${tile.type === 'go' ? '+$300' : tile.type === 'friction' ? 'หยุด 1 ตา' : 'พลิกการ์ด'}</div>`
             }
           </div>
           ${tokens ? `<div class="tokens-row">${tokens}</div>` : ''}
@@ -2486,7 +2703,7 @@
         <div class="space-y-2 text-left">
           ${ranked.map((p, i) => `
             <div class="flex items-center justify-between p-3 rounded-xl border ${i === 0 ? 'bg-amber-50 border-amber-300' : 'bg-slate-50 border-slate-200'}">
-              <div class="flex items-center gap-2"><span class="text-lg">${i === 0 ? '🥇' : '🥈'}</span><span class="font-bold text-sm">${p.name}</span></div>
+              <div class="flex items-center gap-2"><span class="text-lg">${i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : '🏅'}</span><span class="font-bold text-sm">${p.name}</span></div>
               <div class="text-right"><div class="font-extrabold">$${p.nw}</div><div class="text-[10px] text-slate-500">เงินสด $${p.cash}</div></div>
             </div>
           `).join('')}
